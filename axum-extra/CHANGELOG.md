@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning].
 - **fixed:** `TypedPath::with_query_params` no longer leaves a trailing `?` when
   the params don't serialize to anything, for example when all fields are
   `None` ([#3968])
+- **fixed:** Preserve `MultipartForm` error status codes when combined with an
+  outer status code.
 - **fixed:** `JsonDeserializer` rejects trailing non-whitespace after a JSON
   value ([#3916])
 - **breaking:** Remove the deprecated `Host`, `Scheme` and `OptionalPath`
