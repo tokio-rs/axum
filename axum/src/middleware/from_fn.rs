@@ -9,7 +9,7 @@ use std::{
     pin::Pin,
     task::{Context, Poll},
 };
-use tower::util::BoxCloneSyncService;
+use tower::{util::BoxCloneSyncService, ServiceExt};
 use tower_layer::Layer;
 use tower_service::Service;
 
@@ -304,7 +304,7 @@ macro_rules! impl_service {
                     };
 
                     let inner = BoxCloneSyncService::new(MapIntoResponse::new(ready_inner));
-                    let next = Next { inner };
+                    let next = Next { inner, ready: true };
 
                     f($($ty,)* $last, next).await.into_response()
                 });
@@ -334,17 +334,32 @@ where
 }
 
 /// The remainder of a middleware stack, including the handler.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Next {
     inner: BoxCloneSyncService<Request, Response, Infallible>,
+    ready: bool,
+}
+
+impl Clone for Next {
+    fn clone(&self) -> Self {
+        // Readiness belongs to the service instance that was polled.
+        Self {
+            inner: self.inner.clone(),
+            ready: false,
+        }
+    }
 }
 
 impl Next {
-    /// Execute the remaining middleware stack.
+    /// Execute the remaining middleware stack, waiting for it to become ready.
     pub fn run(mut self, req: Request) -> impl Future<Output = Response> {
         // Construct the inner future eagerly, so we don't have to store req
         // on our own async "stack frame".
-        let call_fut = self.inner.call(req);
+        let call_fut = if self.ready {
+            self.inner.call(req)
+        } else {
+            Box::pin(self.inner.oneshot(req))
+        };
         async move {
             match call_fut.await {
                 Ok(res) => res,
@@ -360,10 +375,13 @@ impl Service<Request> for Next {
     type Future = Pin<Box<dyn Future<Output = Result<Self::Response, Self::Error>> + Send>>;
 
     fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        self.inner.poll_ready(cx)
+        let readiness = self.inner.poll_ready(cx);
+        self.ready = readiness.is_ready();
+        readiness
     }
 
     fn call(&mut self, req: Request) -> Self::Future {
+        self.ready = false;
         self.inner.call(req)
     }
 }
@@ -424,6 +442,7 @@ mod tests {
     #[test]
     fn next_run_fut_size() {
         let next = Next {
+            ready: true,
             inner: BoxCloneSyncService::new(tower::service_fn(|_req| async {
                 Ok(().into_response())
             })),
@@ -434,5 +453,90 @@ mod tests {
         // used to be 296 when the inner call future was constructed lazily
         // (run was an `async fn`), at the time of writing it's 40 bytes.
         assert!(size_of_future < 64, "{size_of_future}");
+    }
+
+    #[crate::test]
+    async fn cloned_next_can_retry_concurrency_limited_service() {
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+        use tower::limit::ConcurrencyLimit;
+
+        async fn retry_once(req: Request, next: Next) -> Response {
+            let retry = next.clone();
+            let response = next.run(req).await;
+
+            if response.status() == StatusCode::SERVICE_UNAVAILABLE {
+                retry.run(Request::new(Body::empty())).await
+            } else {
+                response
+            }
+        }
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let inner = tower::service_fn({
+            let calls = Arc::clone(&calls);
+            move |_: Request| {
+                let status = if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                    StatusCode::SERVICE_UNAVAILABLE
+                } else {
+                    StatusCode::OK
+                };
+                async move { Ok::<_, Infallible>((status, "response").into_response()) }
+            }
+        });
+        let service = from_fn(retry_once).layer(ConcurrencyLimit::new(inner, 1));
+
+        let response = service.oneshot(Request::new(Body::empty())).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(response.collect().await.unwrap().to_bytes(), "response");
+    }
+
+    #[crate::test]
+    async fn cloned_next_waits_for_readiness() {
+        use std::sync::Arc;
+        use tokio::sync::Semaphore;
+        use tower::limit::ConcurrencyLimit;
+
+        let semaphore = Arc::new(Semaphore::new(1));
+        let middleware = from_fn({
+            let semaphore = Arc::clone(&semaphore);
+            move |req: Request, next: Next| {
+                let semaphore = Arc::clone(&semaphore);
+                async move {
+                    let cloned = next.clone();
+                    drop(next);
+
+                    let permit = semaphore.acquire_owned().await.unwrap();
+                    let mut response = Box::pin(cloned.run(req));
+                    std::future::poll_fn(|cx| {
+                        assert!(response.as_mut().poll(cx).is_pending());
+                        Poll::Ready(())
+                    })
+                    .await;
+                    drop(permit);
+                    response.await
+                }
+            }
+        });
+        let inner = tower::service_fn(|req: Request| async move {
+            Ok::<_, Infallible>(req.into_body().into_response())
+        });
+        let service = middleware.layer(ConcurrencyLimit::with_semaphore(
+            inner,
+            Arc::clone(&semaphore),
+        ));
+
+        let response = service
+            .oneshot(Request::new(Body::from("request body")))
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.collect().await.unwrap().to_bytes(), "request body");
+        assert_eq!(semaphore.available_permits(), 1);
     }
 }
