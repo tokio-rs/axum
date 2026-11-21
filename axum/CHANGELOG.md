@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `transfer-encoding` headers after their body is removed ([#3907])
 - **fixed:** Multipart now returns `413 Payload Too Large` when the request body has
   been limited more than once ([#3897])
+- **fixed:** `WebSocketUpgrade`'s `405 Method Not Allowed` rejections now include the
+  RFC-required `Allow` header ([#4006])
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
@@ -75,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3907]: https://github.com/tokio-rs/axum/pull/3907
 [#3433]: https://github.com/tokio-rs/axum/issues/3433
 [#3897]: https://github.com/tokio-rs/axum/pull/3897
+[#4006]: https://github.com/tokio-rs/axum/pull/4006
 
 # 0.8.9
 
