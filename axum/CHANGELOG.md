@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   route of a router mounted with `nest_service` ([#3979])
 - **fixed:** `Router::nest` and `Router::nest_service` now correctly strip
   prefixes containing escaped braces ([#3926])
+- **fixed:** `WebSocketUpgrade`'s `405 Method Not Allowed` rejections now include the
+  RFC-required `Allow` header ([#4006])
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
@@ -89,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3915]: https://github.com/tokio-rs/axum/pull/3915
 [#3979]: https://github.com/tokio-rs/axum/pull/3979
 [#3926]: https://github.com/tokio-rs/axum/pull/3926
+[#4006]: https://github.com/tokio-rs/axum/pull/4006
 
 # 0.8.9
 
