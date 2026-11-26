@@ -58,6 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inner layer, so their cost no longer grows superlinearly with layer depth ([#3915])
 - **fixed:** `MatchedPath` no longer has a doubled or trailing slash for the root
   route of a router mounted with `nest_service` ([#3979])
+- **fixed:** `WebSocketUpgrade::requested_protocols` returns the subprotocols in the order
+  the client sent them again, instead of sorted
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
