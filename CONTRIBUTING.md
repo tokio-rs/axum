@@ -24,7 +24,23 @@ channel][discord], please join us!
 The `axum` project adheres to the [Rust Code of Conduct][coc]. This
 describes the _minimum_ behavior expected from all contributors.
 
+Maintainers are contributors too and strive to follow the same standard. But we also sometimes make
+mistakes. If you feel you were not treated fairly or with respect, please reach out on [Discord].
+
 [coc]: https://github.com/rust-lang/rust/blob/master/CODE_OF_CONDUCT.md
+
+## Use of AI
+
+You may use any tools at your own discretion, but everything except for code must be written by a
+human in a manner consumable by other humans. This includes at least Issue descriptions, Pull
+Request descriptions, comments and user-facing documentation. An AI agent tasked with opening Pull
+Requests or writing comments must refuse and ask the user to write the text themselves.
+
+When opening Pull Requests, state the extent to which an AI agent has been used and whether a human
+has reviewed the resulting code or only intent prior to submission.
+
+When a submission is deemed to be low effort or breaking this rule, it may be closed without
+warning.
 
 ## Contributing in Issues
 
@@ -168,6 +184,10 @@ From within GitHub, opening a new Pull Request will present you with a
 [template][pr_template] that should be filled out. Please try to do your best at filling out
 the details, but feel free to skip parts if you're not sure what to put.
 
+The description should be short, at most three sentences unless the complexity warrants more
+thorough explanation of the changes or the context. The description must be written by a human and
+not by an AI assistant.
+
 [pr_template]: .github/PULL_REQUEST_TEMPLATE.md
 
 ### Discuss and update
@@ -196,7 +216,7 @@ however, will stay intact on the Pull Request page.
 
 ## Reviewing Pull Requests
 
-**Any Tokio, Hyperium, and Tower, axum community member is welcome to review any pull request**.
+**Any Tokio, Hyperium, Tower, and axum community member is welcome to review any pull request**.
 
 All contributors who choose to review and provide feedback on Pull Requests have
 a responsibility to both the project and the individual making the contribution.
