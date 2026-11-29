@@ -207,7 +207,7 @@ Yanked from crates.io due to unforeseen breaking change, see [#3190] for details
 
 - **breaking:** Added default limit to how much data `Bytes::from_request` will
   consume. Previously it would attempt to consume the entire request body
-  without checking its length. This meant if a malicious peer sent an large (or
+  without checking its length. This meant if a malicious peer sent a large (or
   infinite) request body your server might run out of memory and crash.
 
   The default limit is at 2 MB and can be disabled by adding the new
@@ -237,7 +237,7 @@ Yanked from crates.io due to unforeseen breaking change, see [#3190] for details
 
 - **breaking:** Added default limit to how much data `Bytes::from_request` will
   consume. Previously it would attempt to consume the entire request body
-  without checking its length. This meant if a malicious peer sent an large (or
+  without checking its length. This meant if a malicious peer sent a large (or
   infinite) request body your server might run out of memory and crash.
 
   The default limit is at 2 MB and can be disabled by adding the new

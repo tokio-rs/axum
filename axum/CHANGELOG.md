@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type, not just `axum::body::Body` ([#3205])
 - **changed:** Reduced contention in `axum::serve` shutdown notification with many
   active connections ([#3867])
+- **changed:** The implementation behind `axum::serve` now lives in the new `tower-serve` crate.
+  `axum::serve` and its associated types (`Serve`, `Listener`, `ListenerExt`, `IncomingStream`,
+  etc.) keep their paths and signatures, so this is not a breaking change ([#3433])
 - **changed:** `Redirect` constructors now accept any `impl Into<String>` ([#3635])
 - **changed:** Updated `matchit` allowing for routes with captures and static prefixes and suffixes ([#3702])
 - **fixed:** Responses to `HEAD` will not accidentally reply with `content-length: 0` anymore ([#3742])
@@ -45,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the removed `BoxBody` type ([#3890])
 - **fixed:** Successful responses to `CONNECT` no longer keep `content-length` or
   `transfer-encoding` headers after their body is removed ([#3907])
+- **fixed:** Multipart now returns `413 Payload Too Large` when the request body has
+  been limited more than once ([#3897])
 - **fixed:** `MatchedPath` no longer has a doubled or trailing slash for the root
   route of a router mounted with `nest_service` ([#3979])
 
@@ -70,6 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3779]: https://github.com/tokio-rs/axum/pull/3779
 [#3928]: https://github.com/tokio-rs/axum/pull/3928
 [#3907]: https://github.com/tokio-rs/axum/pull/3907
+[#3433]: https://github.com/tokio-rs/axum/issues/3433
+[#3897]: https://github.com/tokio-rs/axum/pull/3897
 [#3979]: https://github.com/tokio-rs/axum/pull/3979
 
 # 0.8.9
@@ -1178,7 +1185,7 @@ Yanked, as it didn't compile in release mode.
 
 - **breaking:** Added default limit to how much data `Bytes::from_request` will
   consume. Previously it would attempt to consume the entire request body
-  without checking its length. This meant if a malicious peer sent an large (or
+  without checking its length. This meant if a malicious peer sent a large (or
   infinite) request body your server might run out of memory and crash.
 
   The default limit is at 2 MB and can be disabled by adding the new
@@ -1590,7 +1597,7 @@ Yanked, as it didn't compile in release mode.
 
 - **breaking:** Added default limit to how much data `Bytes::from_request` will
   consume. Previously it would attempt to consume the entire request body
-  without checking its length. This meant if a malicious peer sent an large (or
+  without checking its length. This meant if a malicious peer sent a large (or
   infinite) request body your server might run out of memory and crash.
 
   The default limit is at 2 MB and can be disabled by adding the new
