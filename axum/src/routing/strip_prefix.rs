@@ -45,15 +45,8 @@ where
     fn call(&mut self, mut req: Request<B>) -> Self::Future {
         if let Some(new_uri) = strip_prefix(req.uri(), &self.prefix) {
             match new_uri {
-                StrippedUri::Empty { query } => {
-                    let mut parts = req.uri().clone().into_parts();
-                    match query {
-                        Some(query) => {
-                            parts.path_and_query = Some(format!("?{query}").parse().unwrap());
-                        }
-                        None => parts.path_and_query = Some(PathAndQuery::from_static("/")),
-                    }
-                    *req.uri_mut() = Uri::from_parts(parts).unwrap();
+                StrippedUri::Empty(uri) => {
+                    *req.uri_mut() = uri;
                     req.extensions_mut().insert(NestedRootMarker::Root);
                 }
                 StrippedUri::Uri(uri) => {
@@ -74,14 +67,14 @@ fn count_captures(path: &str) -> usize {
 }
 
 enum StrippedUri {
-    Empty { query: Option<String> },
+    Empty(Uri),
     Uri(Uri),
 }
 
 impl std::fmt::Display for StrippedUri {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Empty { query: _ } => Ok(()),
+            Self::Empty(_) => Ok(()),
             Self::Uri(uri) => uri.fmt(f),
         }
     }
@@ -153,13 +146,9 @@ fn strip_prefix(uri: &Uri, prefix: &str) -> Option<StrippedUri> {
     let after_prefix = uri.path().split_at(matching_prefix_length?).1;
 
     let new_path_and_query = match (after_prefix.chars().next(), path_and_query.query()) {
-        (None, query) => {
-            return Some(StrippedUri::Empty {
-                query: query.map(ToOwned::to_owned),
-            })
-        }
+        (None, None) => PathAndQuery::from_static("/"),
         // the new path and the query are the tail of the original, so no new string is needed
-        (Some('/'), query) => {
+        (None | Some('/'), query) => {
             let original = path_and_query.as_str();
             let tail_len = after_prefix.len() + query.map_or(0, |query| query.len() + 1);
             original[original.len() - tail_len..].parse().unwrap()
@@ -171,7 +160,12 @@ fn strip_prefix(uri: &Uri, prefix: &str) -> Option<StrippedUri> {
     let mut parts = uri.clone().into_parts();
     parts.path_and_query = Some(new_path_and_query);
 
-    Some(StrippedUri::Uri(Uri::from_parts(parts).unwrap()))
+    let uri = Uri::from_parts(parts).unwrap();
+    Some(if after_prefix.is_empty() {
+        StrippedUri::Empty(uri)
+    } else {
+        StrippedUri::Uri(uri)
+    })
 }
 
 fn segments(s: &str) -> impl Iterator<Item = &str> {
