@@ -125,7 +125,9 @@ where
             match route {
                 Endpoint::MethodRouter(method_router) => self.route(path, method_router)?,
                 // `route_service` would wrap this `Route` in another `Route`
-                endpoint @ Endpoint::Route(_) => self.route_endpoint(path, endpoint)?,
+                endpoint @ (Endpoint::Route(_) | Endpoint::BoxedHandler(_)) => {
+                    self.route_endpoint(path, endpoint)?
+                }
             }
         }
 
@@ -194,10 +196,7 @@ where
             };
 
             if let Some(inner_path) = fallback_inner_path {
-                let path = path_for_nested_route(prefix, inner_path);
-                if !self.node.path_to_route_id.contains_key(path.as_ref()) {
-                    self.add_nested_route(path_to_nest_at, prefix, inner_path, fallback)?;
-                }
+                self.add_nested_route(path_to_nest_at, prefix, inner_path, fallback)?;
             }
         }
 
@@ -221,8 +220,8 @@ where
             Endpoint::MethodRouter(method_router) => {
                 self.route(&path, method_router)?;
             }
-            Endpoint::Route(route) => {
-                self.route_endpoint(&path, Endpoint::Route(route))?;
+            endpoint @ (Endpoint::Route(_) | Endpoint::BoxedHandler(_)) => {
+                self.route_endpoint(&path, endpoint)?;
             }
         }
 
@@ -322,6 +321,9 @@ where
                     Endpoint::MethodRouter(method_router.with_state(state.clone()))
                 }
                 Endpoint::Route(route) => Endpoint::Route(route),
+                Endpoint::BoxedHandler(handler) => {
+                    Endpoint::Route(handler.into_route(state.clone()))
+                }
             })
             .collect();
 
@@ -382,6 +384,11 @@ where
                         Ok(method_router.call_with_state(req, state))
                     }
                     Endpoint::Route(route) => Ok(route.call_ref(req)),
+                    Endpoint::BoxedHandler(handler) => Ok(handler
+                        .clone()
+                        .into_route(state)
+                        .oneshot_inner_owned(req)
+                        .not_top_level()),
                 }
             }
             // explicitly handle all variants in case matchit adds

@@ -668,29 +668,222 @@ async fn nest_fallback_with_route_root() {
     assert_eq!(res.text().await, "outer");
 }
 
-#[tokio::test]
-async fn nest_fallback_preserves_existing_outer_route() {
-    let app = Router::new()
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo/": Insertion failed due to conflict with previously registered route: /foo/"#
+)]
+fn nest_fallback_conflicts_with_outer_slash_route_before_nest() {
+    let _app: Router<()> = Router::new()
         .route("/foo/", get(|| async { "outer slash" }))
         .nest(
             "/foo",
             Router::new()
                 .route("/", get(|| async { "inner root" }))
                 .fallback(inner_fallback),
+        );
+}
+
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo/": Insertion failed due to conflict with previously registered route: /foo/"#
+)]
+fn nest_fallback_conflicts_with_outer_slash_route_after_nest() {
+    let _app: Router<()> = Router::new()
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "inner root" }))
+                .fallback(inner_fallback),
         )
-        .fallback(outer_fallback);
+        .route("/foo/", get(|| async { "outer slash" }));
+}
 
-    let client = TestClient::new(app);
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo/": Insertion failed due to conflict with previously registered route: /foo/"#
+)]
+fn nest_fallback_service_conflicts_with_outer_slash_route_before_nest() {
+    let svc = service_fn(|_req: Request| async {
+        Ok::<_, Infallible>((StatusCode::NOT_FOUND, "inner service").into_response())
+    });
 
-    let res = client.get("/foo").await;
-    assert_eq!(res.status(), StatusCode::OK);
-    assert_eq!(res.text().await, "inner root");
+    let _app: Router<()> = Router::new()
+        .route("/foo/", get(|| async { "outer slash" }))
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "inner root" }))
+                .fallback_service(svc),
+        );
+}
 
-    let res = client.get("/foo/").await;
-    assert_eq!(res.status(), StatusCode::OK);
-    assert_eq!(res.text().await, "outer slash");
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo/": Insertion failed due to conflict with previously registered route: /foo/"#
+)]
+fn nest_fallback_service_conflicts_with_outer_slash_route_after_nest() {
+    let svc = service_fn(|_req: Request| async {
+        Ok::<_, Infallible>((StatusCode::NOT_FOUND, "inner service").into_response())
+    });
 
-    let res = client.get("/foo/missing").await;
+    let _app: Router<()> = Router::new()
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "inner root" }))
+                .fallback_service(svc),
+        )
+        .route("/foo/", get(|| async { "outer slash" }));
+}
+
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo": Insertion failed due to conflict with previously registered route: /foo"#
+)]
+fn nest_fallback_without_root_route_conflicts_with_outer_root_route_before_nest() {
+    let _app: Router<()> = Router::new()
+        .route("/foo", get(|| async { "outer root" }))
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "inner slash" }))
+                .fallback(inner_fallback)
+                .without_root_route(),
+        );
+}
+
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo": Insertion failed due to conflict with previously registered route: /foo"#
+)]
+fn nest_fallback_without_root_route_conflicts_with_outer_root_route_after_nest() {
+    let _app: Router<()> = Router::new()
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "inner slash" }))
+                .fallback(inner_fallback)
+                .without_root_route(),
+        )
+        .route("/foo", get(|| async { "outer root" }));
+}
+
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo": Insertion failed due to conflict with previously registered route: /foo"#
+)]
+fn nest_fallback_service_without_root_route_conflicts_with_outer_root_route_before_nest() {
+    let svc = service_fn(|_req: Request| async {
+        Ok::<_, Infallible>((StatusCode::NOT_FOUND, "inner service").into_response())
+    });
+
+    let _app: Router<()> = Router::new()
+        .route("/foo", get(|| async { "outer root" }))
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "inner slash" }))
+                .fallback_service(svc)
+                .without_root_route(),
+        );
+}
+
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo": Insertion failed due to conflict with previously registered route: /foo"#
+)]
+fn nest_fallback_service_without_root_route_conflicts_with_outer_root_route_after_nest() {
+    let svc = service_fn(|_req: Request| async {
+        Ok::<_, Infallible>((StatusCode::NOT_FOUND, "inner service").into_response())
+    });
+
+    let _app: Router<()> = Router::new()
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "inner slash" }))
+                .fallback_service(svc)
+                .without_root_route(),
+        )
+        .route("/foo", get(|| async { "outer root" }));
+}
+
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo/": Insertion failed due to conflict with previously registered route: /foo/"#
+)]
+fn merge_nested_fallback_conflicts_with_outer_slash_route_first() {
+    let one: Router<()> = Router::new().route("/foo/", get(|| async { "outer slash" }));
+    let two = Router::new().nest(
+        "/foo",
+        Router::new()
+            .route("/", get(|| async { "inner root" }))
+            .fallback(inner_fallback),
+    );
+    let _app = one.merge(two);
+}
+
+#[test]
+#[should_panic(
+    expected = r#"Invalid route "/foo/": Insertion failed due to conflict with previously registered route: /foo/"#
+)]
+fn merge_nested_fallback_conflicts_with_outer_slash_route_second() {
+    let one: Router<()> = Router::new().nest(
+        "/foo",
+        Router::new()
+            .route("/", get(|| async { "inner root" }))
+            .fallback(inner_fallback),
+    );
+    let two = Router::new().route("/foo/", get(|| async { "outer slash" }));
+    let _app = one.merge(two);
+}
+
+#[tokio::test]
+async fn nest_fallback_outer_layer_and_oneshot_head() {
+    async fn set_header<B>(mut res: Response<B>) -> Response<B> {
+        res.headers_mut()
+            .insert("x-outer-layer", "1".parse().unwrap());
+        res
+    }
+
+    let app = Router::new()
+        .nest(
+            "/foo",
+            Router::new()
+                .route("/", get(|| async { "root" }))
+                .fallback(inner_fallback),
+        )
+        .layer(map_response(set_header));
+
+    let res = app
+        .clone()
+        .oneshot(Request::builder().uri("/foo/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
-    assert_eq!(res.text().await, "inner");
+    assert_eq!(res.headers()["x-outer-layer"], "1");
+    let body = http_body_util::BodyExt::collect(res.into_body())
+        .await
+        .unwrap()
+        .to_bytes();
+    assert_eq!(&body[..], b"inner");
+
+    let res = app
+        .oneshot(
+            Request::builder()
+                .method(Method::HEAD)
+                .uri("/foo/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(res.headers()["x-outer-layer"], "1");
+    assert_eq!(res.headers()[CONTENT_LENGTH], "5");
+    let body = http_body_util::BodyExt::collect(res.into_body())
+        .await
+        .unwrap()
+        .to_bytes();
+    assert!(body.is_empty());
 }

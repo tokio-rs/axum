@@ -220,7 +220,7 @@ where
         let fallback = (!default_fallback)
             .then(|| {
                 catch_all_fallback
-                    .into_endpoint()
+                    .try_into_endpoint()
                     .map(wrap_fallback_endpoint)
             })
             .flatten();
@@ -821,13 +821,11 @@ impl<S> Fallback<S, Infallible>
 where
     S: Clone + Send + Sync + 'static,
 {
-    fn into_endpoint(self) -> Option<Endpoint<S>> {
+    fn try_into_endpoint(self) -> Option<Endpoint<S>> {
         match self {
             Self::Default(_) => None,
             Self::Service(route) => Some(Endpoint::Route(route)),
-            Self::BoxedHandler(handler) => Some(Endpoint::MethodRouter(
-                MethodRouter::from_fallback(Self::BoxedHandler(handler)),
-            )),
+            Self::BoxedHandler(handler) => Some(Endpoint::BoxedHandler(handler)),
         }
     }
 }
@@ -872,6 +870,7 @@ impl<S, E> fmt::Debug for Fallback<S, E> {
 enum Endpoint<S> {
     MethodRouter(MethodRouter<S>),
     Route(Route),
+    BoxedHandler(BoxedIntoRoute<S, Infallible>),
 }
 
 impl<S> Endpoint<S>
@@ -889,6 +888,9 @@ where
         match self {
             Self::MethodRouter(method_router) => Self::MethodRouter(method_router.layer(layer)),
             Self::Route(route) => Self::Route(route.layer(layer)),
+            Self::BoxedHandler(handler) => {
+                Self::BoxedHandler(handler.map(move |route| route.layer(layer)))
+            }
         }
     }
 }
@@ -898,6 +900,7 @@ impl<S> Clone for Endpoint<S> {
         match self {
             Self::MethodRouter(inner) => Self::MethodRouter(inner.clone()),
             Self::Route(inner) => Self::Route(inner.clone()),
+            Self::BoxedHandler(inner) => Self::BoxedHandler(inner.clone()),
         }
     }
 }
@@ -909,6 +912,7 @@ impl<S> fmt::Debug for Endpoint<S> {
                 f.debug_tuple("MethodRouter").field(method_router).finish()
             }
             Self::Route(route) => f.debug_tuple("Route").field(route).finish(),
+            Self::BoxedHandler(_) => f.debug_tuple("BoxedHandler").finish(),
         }
     }
 }
