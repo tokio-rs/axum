@@ -736,6 +736,14 @@ where
             _ => self,
         }
     }
+
+    pub(super) fn from_fallback(fallback: Fallback<S>) -> Self {
+        Self {
+            fallback,
+            allow_header: AllowHeader::Skip,
+            ..Self::new()
+        }
+    }
 }
 
 impl MethodRouter<(), Infallible> {
