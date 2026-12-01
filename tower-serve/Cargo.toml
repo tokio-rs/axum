@@ -55,8 +55,8 @@ http-body = { version = "1.0.0", optional = true }
 hyper = { version = "1.4.0", optional = true }
 hyper-util = { version = "0.1.4", features = ["tokio", "server", "service"], optional = true }
 pin-project-lite = "0.2.7"
-tower = { version = "0.5.2", default-features = false, features = ["util"], optional = true }
 tokio-util = { version = "0.7.5", optional = true }
+tower = { version = "0.5.2", default-features = false, features = ["util"], optional = true }
 tower-service = { version = "0.3", optional = true }
 tracing = { version = "0.1", default-features = false, optional = true }
 
