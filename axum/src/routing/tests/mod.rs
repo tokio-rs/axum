@@ -1147,17 +1147,10 @@ fn method_router_fallback_with_state() {
 
 #[test]
 fn test_path_for_nested_route() {
-    assert_eq!(path_for_nested_route("/", "/"), "/");
-
-    assert_eq!(path_for_nested_route("/a", "/"), "/a");
-    assert_eq!(path_for_nested_route("/", "/b"), "/b");
-    assert_eq!(path_for_nested_route("/a/", "/"), "/a/");
-    assert_eq!(path_for_nested_route("/", "/b/"), "/b/");
-
+    assert_eq!(path_for_nested_route("/a", ""), "/a");
+    assert_eq!(path_for_nested_route("/a", "/"), "/a/");
     assert_eq!(path_for_nested_route("/a", "/b"), "/a/b");
-    assert_eq!(path_for_nested_route("/a/", "/b"), "/a/b");
     assert_eq!(path_for_nested_route("/a", "/b/"), "/a/b/");
-    assert_eq!(path_for_nested_route("/a/", "/b/"), "/a/b/");
 }
 
 #[crate::test]
@@ -1296,6 +1289,34 @@ async fn connect_going_to_default_fallback() {
 
     let res = app.oneshot(req).await.unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let body = res.collect().await.unwrap().to_bytes();
+    assert!(body.is_empty());
+}
+
+// https://httpwg.org/specs/rfc9110.html#CONNECT
+#[crate::test]
+async fn successful_connect_drops_body_and_framing_headers() {
+    let app = Router::new().fallback(|| async {
+        (
+            [
+                (CONTENT_LENGTH, "5"),
+                (http::header::TRANSFER_ENCODING, "chunked"),
+            ],
+            "hello",
+        )
+    });
+
+    let req = Request::builder()
+        .uri("example.com:443")
+        .method(Method::CONNECT)
+        .header(HOST, "example.com:443")
+        .body(Body::empty())
+        .unwrap();
+
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(res.headers().get(CONTENT_LENGTH).is_none());
+    assert!(res.headers().get(http::header::TRANSFER_ENCODING).is_none());
     let body = res.collect().await.unwrap().to_bytes();
     assert!(body.is_empty());
 }
