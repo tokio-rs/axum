@@ -115,6 +115,7 @@ async fn services_are_polled_to_readiness_before_being_called() {
             get(|| async { "ok" }).layer(ReadyCheckLayer),
         )
         .nest_service("/nested", leaf())
+        .nest_service("/root-service", Router::new().route_root_service(leaf()))
         .merge(Router::new().route_service("/merged", leaf()));
     let app = layered(app).fallback_service(leaf());
 
@@ -124,6 +125,7 @@ async fn services_are_polled_to_readiness_before_being_called() {
         "/handler",
         "/handler-layered",
         "/nested/x",
+        "/root-service",
         "/merged",
         "/fallback",
     ] {

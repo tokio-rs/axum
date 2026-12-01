@@ -187,7 +187,7 @@ where
                         Endpoint::MethodRouter(method_router) => {
                             method_router.call_with_state(req, ())
                         }
-                        Endpoint::Route(route) => route.clone().call_owned(req),
+                        Endpoint::Route(route) => route.call_ref(req),
                     };
                 }
                 (RootNestBehavior::RootOnly, false) | (RootNestBehavior::SlashOnly, true) => {
