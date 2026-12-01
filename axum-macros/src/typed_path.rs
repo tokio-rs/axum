@@ -337,15 +337,17 @@ fn expand_unit_fields(
         {
             type Rejection = #rejection_assoc_type;
 
-            async fn from_request_parts(
+            fn from_request_parts(
                 parts: &mut ::axum::http::request::Parts,
                 _state: &S,
-            ) -> ::std::result::Result<Self, Self::Rejection> {
-                if parts.uri.path() == #literal_path {
-                    Ok(Self)
-                } else {
-                    #create_rejection
-                }
+            ) -> impl ::std::future::Future<Output = ::std::result::Result<Self, Self::Rejection>> {
+                ::std::future::ready(
+                    if parts.uri.path() == #literal_path {
+                        Ok(Self)
+                    } else {
+                        #create_rejection
+                    }
+                )
             }
         }
     };
