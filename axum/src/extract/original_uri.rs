@@ -10,12 +10,7 @@ use std::convert::Infallible;
 /// # Example
 ///
 /// ```
-/// use axum::{
-///     routing::get,
-///     Router,
-///     extract::OriginalUri,
-///     http::Uri
-/// };
+/// use axum::{extract::OriginalUri, http::Uri, routing::get, Router};
 ///
 /// let api_routes = Router::new()
 ///     .route(

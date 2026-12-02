@@ -24,7 +24,7 @@ use std::{
 /// # With `Router`
 ///
 /// ```
-/// use axum::{Router, routing::get, extract::State};
+/// use axum::{extract::State, routing::get, Router};
 ///
 /// // the application state
 /// //
@@ -63,7 +63,7 @@ use std::{
 /// the same state type. Generally, this can be inferred automatically:
 ///
 /// ```
-/// use axum::{Router, routing::get, extract::State};
+/// use axum::{extract::State, routing::get, Router};
 ///
 /// #[derive(Clone)]
 /// struct AppState {}
@@ -126,7 +126,7 @@ use std::{
 /// # With `MethodRouter`
 ///
 /// ```
-/// use axum::{routing::get, extract::State};
+/// use axum::{extract::State, routing::get};
 ///
 /// #[derive(Clone)]
 /// struct AppState {}
@@ -146,7 +146,7 @@ use std::{
 /// # With `Handler`
 ///
 /// ```
-/// use axum::{routing::get, handler::Handler, extract::State};
+/// use axum::{extract::State, handler::Handler, routing::get};
 ///
 /// #[derive(Clone)]
 /// struct AppState {}
@@ -171,7 +171,11 @@ use std::{
 /// [`State`] only allows a single state type but you can use [`FromRef`] to extract "substates":
 ///
 /// ```
-/// use axum::{Router, routing::get, extract::{State, FromRef}};
+/// use axum::{
+///     extract::{FromRef, State},
+///     routing::get,
+///     Router,
+/// };
 ///
 /// // the application state
 /// #[derive(Clone)]
@@ -222,7 +226,7 @@ use std::{
 /// to do it:
 ///
 /// ```rust
-/// use axum_core::extract::{FromRequestParts, FromRef};
+/// use axum_core::extract::{FromRef, FromRequestParts};
 /// use http::request::Parts;
 /// use std::convert::Infallible;
 ///
@@ -268,7 +272,7 @@ use std::{
 /// ## Example
 ///
 /// ```
-/// use axum::{Router, routing::get, extract::State};
+/// use axum::{extract::State, routing::get, Router};
 /// use std::sync::{Arc, Mutex};
 ///
 /// #[derive(Clone)]

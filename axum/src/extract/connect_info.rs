@@ -165,11 +165,11 @@ axum_core::__impl_deref!(ConnectInfo);
 ///
 /// ```
 /// use axum::{
-///     Router,
-///     extract::connect_info::{MockConnectInfo, ConnectInfo},
 ///     body::Body,
-///     routing::get,
+///     extract::connect_info::{ConnectInfo, MockConnectInfo},
 ///     http::{Request, StatusCode},
+///     routing::get,
+///     Router,
 /// };
 /// use std::net::SocketAddr;
 /// use tower::ServiceExt;

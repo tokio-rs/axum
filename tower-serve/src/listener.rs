@@ -98,7 +98,7 @@ pub trait ListenerExt: Listener + Sized {
     /// # Example
     ///
     /// ```
-    /// use axum::{Router, routing::get, serve::ListenerExt};
+    /// use axum::{routing::get, serve::ListenerExt, Router};
     /// use tracing::trace;
     ///
     /// # async {

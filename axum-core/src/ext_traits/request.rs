@@ -20,8 +20,8 @@ pub trait RequestExt: sealed::Sealed + Sized {
     ///
     /// ```
     /// use axum::{
-    ///     extract::{Request, FromRequest},
     ///     body::Body,
+    ///     extract::{FromRequest, Request},
     ///     http::{header::CONTENT_TYPE, StatusCode},
     ///     response::{IntoResponse, Response},
     ///     Form, Json, RequestExt,
@@ -135,14 +135,14 @@ pub trait RequestExt: sealed::Sealed + Sized {
     ///
     /// ```
     /// use axum::{
-    ///     extract::{Path, Request, FromRequest},
-    ///     response::{IntoResponse, Response},
     ///     body::Body,
+    ///     extract::{FromRequest, Path, Request},
+    ///     response::{IntoResponse, Response},
     ///     Json, RequestExt,
     /// };
     /// use axum_extra::{
-    ///     TypedHeader,
     ///     headers::{authorization::Bearer, Authorization},
+    ///     TypedHeader,
     /// };
     /// use std::collections::HashMap;
     ///

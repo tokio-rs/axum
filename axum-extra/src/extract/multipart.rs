@@ -33,10 +33,7 @@ use std::{
 /// # Example
 ///
 /// ```
-/// use axum::{
-///     routing::post,
-///     Router,
-/// };
+/// use axum::{routing::post, Router};
 /// use axum_extra::extract::Multipart;
 ///
 /// async fn upload(mut multipart: Multipart) {
@@ -197,12 +194,7 @@ impl Field {
     /// # Example
     ///
     /// ```
-    /// use axum::{
-    ///    routing::post,
-    ///    response::IntoResponse,
-    ///    http::StatusCode,
-    ///    Router,
-    /// };
+    /// use axum::{http::StatusCode, response::IntoResponse, routing::post, Router};
     /// use axum_extra::extract::Multipart;
     ///
     /// async fn upload(mut multipart: Multipart) -> Result<(), (StatusCode, String)> {

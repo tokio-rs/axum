@@ -40,11 +40,7 @@ use std::sync::Arc;
 /// [`uuid`]: https://crates.io/crates/uuid
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::InnerPath,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::InnerPath, routing::get, Router};
 /// use uuid::Uuid;
 ///
 /// async fn user_info(InnerPath(user_id): InnerPath<Uuid>) {
@@ -62,11 +58,7 @@ use std::sync::Arc;
 /// [`serde::Deserialize`]. This includes tuples and structs:
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::InnerPath,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::InnerPath, routing::get, Router};
 /// use serde::Deserialize;
 /// use uuid::Uuid;
 ///
@@ -99,11 +91,7 @@ use std::sync::Arc;
 /// If you wish to capture all inner path parameters you can use `HashMap` or `Vec`:
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::InnerPath,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::InnerPath, routing::get, Router};
 /// use std::collections::HashMap;
 ///
 /// async fn params_map(

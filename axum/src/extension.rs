@@ -18,11 +18,7 @@ use tower_service::Service;
 /// This is commonly used to share state across handlers.
 ///
 /// ```rust,no_run
-/// use axum::{
-///     Router,
-///     Extension,
-///     routing::get,
-/// };
+/// use axum::{routing::get, Extension, Router};
 /// use std::sync::Arc;
 ///
 /// // Some shared state used throughout our application
@@ -52,10 +48,7 @@ use tower_service::Service;
 /// Response extensions can be used to share state with middleware.
 ///
 /// ```rust
-/// use axum::{
-///     Extension,
-///     response::IntoResponse,
-/// };
+/// use axum::{response::IntoResponse, Extension};
 ///
 /// async fn handler() -> (Extension<Foo>, &'static str) {
 ///     (

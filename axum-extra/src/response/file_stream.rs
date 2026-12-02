@@ -101,12 +101,7 @@ where
     /// # Examples
     ///
     /// ```
-    /// use axum::{
-    ///     http::StatusCode,
-    ///     response::IntoResponse,
-    ///     routing::get,
-    ///     Router,
-    /// };
+    /// use axum::{http::StatusCode, response::IntoResponse, routing::get, Router};
     /// use axum_extra::response::file_stream::FileStream;
     /// use tokio::fs::File;
     /// use tokio::io::AsyncSeekExt;
@@ -174,8 +169,8 @@ where
     /// use axum::{
     ///     http::{header, HeaderMap, Method, StatusCode},
     ///     response::IntoResponse,
+    ///     routing::get,
     ///     Router,
-    ///     routing::get
     /// };
     /// use axum_extra::response::file_stream::FileStream;
     /// use tokio::fs::File;
@@ -346,12 +341,7 @@ impl FileStream<ReaderStream<File>> {
     /// # Examples
     ///
     /// ```
-    /// use axum::{
-    ///     http::StatusCode,
-    ///     response::IntoResponse,
-    ///     Router,
-    ///     routing::get
-    /// };
+    /// use axum::{http::StatusCode, response::IntoResponse, routing::get, Router};
     /// use axum_extra::response::file_stream::FileStream;
     ///
     /// async fn file_stream() -> impl IntoResponse {

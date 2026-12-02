@@ -11,8 +11,8 @@ use tracing::error;
 /// exposing error details.
 ///
 /// ```rust
-/// use axum_extra::response::InternalServerError;
 /// use axum_core::response::IntoResponse;
+/// use axum_extra::response::InternalServerError;
 /// # use std::io::{Error, ErrorKind};
 /// # fn try_thing() -> Result<(), Error> {
 /// #   Err(Error::new(ErrorKind::Other, "error"))

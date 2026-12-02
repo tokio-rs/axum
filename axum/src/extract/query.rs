@@ -9,11 +9,7 @@ use serde_core::de::DeserializeOwned;
 /// # Examples
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::Query,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::Query, routing::get, Router};
 /// use serde::Deserialize;
 ///
 /// #[derive(Deserialize)]

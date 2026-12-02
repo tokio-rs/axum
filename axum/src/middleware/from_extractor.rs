@@ -34,10 +34,10 @@ use tower_service::Service;
 /// ```rust
 /// use axum::{
 ///     extract::FromRequestParts,
+///     http::{header, request::Parts, StatusCode},
 ///     middleware::from_extractor,
 ///     routing::{get, post},
 ///     Router,
-///     http::{header, StatusCode, request::Parts},
 /// };
 ///
 /// // An extractor that performs authorization.

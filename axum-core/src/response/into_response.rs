@@ -28,11 +28,11 @@ use std::{
 ///
 /// ```rust
 /// use axum::{
-///     Router,
 ///     body::{self, Bytes},
-///     routing::get,
 ///     http::StatusCode,
 ///     response::{IntoResponse, Response},
+///     routing::get,
+///     Router,
 /// };
 ///
 /// enum MyError {
@@ -67,18 +67,18 @@ use std::{
 /// ```rust
 /// use axum::{
 ///     body,
-///     routing::get,
-///     response::{IntoResponse, Response},
 ///     body::Body,
+///     response::{IntoResponse, Response},
+///     routing::get,
 ///     Router,
 /// };
-/// use http::HeaderMap;
 /// use bytes::Bytes;
+/// use http::HeaderMap;
 /// use http_body::Frame;
 /// use std::{
 ///     convert::Infallible,
-///     task::{Poll, Context},
 ///     pin::Pin,
+///     task::{Context, Poll},
 /// };
 ///
 /// struct MyBody;

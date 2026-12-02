@@ -595,12 +595,7 @@ where
     /// Calling `Router::as_service` fixes that:
     ///
     /// ```
-    /// use axum::{
-    ///     Router,
-    ///     routing::get,
-    ///     http::Request,
-    ///     body::Body,
-    /// };
+    /// use axum::{body::Body, http::Request, routing::get, Router};
     /// use tower::{Service, ServiceExt};
     ///
     /// # async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
@@ -639,10 +634,7 @@ impl Router {
     /// response is another service.
     ///
     /// ```
-    /// use axum::{
-    ///     routing::get,
-    ///     Router,
-    /// };
+    /// use axum::{routing::get, Router};
     ///
     /// let app = Router::new().route("/", get(|| async { "Hi!" }));
     ///

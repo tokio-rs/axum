@@ -33,11 +33,7 @@ use std::{
 /// # Example
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::Multipart,
-///     routing::post,
-///     Router,
-/// };
+/// use axum::{extract::Multipart, routing::post, Router};
 /// use futures_util::stream::StreamExt;
 ///
 /// async fn upload(mut multipart: Multipart) {
@@ -194,11 +190,7 @@ impl Field<'_> {
     ///
     /// ```
     /// use axum::{
-    ///    extract::Multipart,
-    ///    routing::post,
-    ///    response::IntoResponse,
-    ///    http::StatusCode,
-    ///    Router,
+    ///     extract::Multipart, http::StatusCode, response::IntoResponse, routing::post, Router,
     /// };
     ///
     /// async fn upload(mut multipart: Multipart) -> Result<(), (StatusCode, String)> {

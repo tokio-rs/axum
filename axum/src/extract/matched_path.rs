@@ -7,11 +7,7 @@ use std::{collections::HashMap, convert::Infallible, sync::Arc};
 /// Access the path in the router that matches the request.
 ///
 /// ```
-/// use axum::{
-///     Router,
-///     extract::MatchedPath,
-///     routing::get,
-/// };
+/// use axum::{extract::MatchedPath, routing::get, Router};
 ///
 /// let app = Router::new().route(
 ///     "/users/{id}",
