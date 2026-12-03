@@ -44,7 +44,11 @@ impl<E> Route<E> {
     }
 
     /// Variant of [`Route::call`] that doesn't need `&mut self`.
-    pub(crate) fn call_ref(&self, req: Request<Body>) -> RouteFuture<E> {
+    pub(crate) fn call_ref<B>(&self, req: Request<B>) -> RouteFuture<E>
+    where
+        B: HttpBody<Data = bytes::Bytes> + Send + 'static,
+        B::Error: Into<axum_core::BoxError>,
+    {
         self.oneshot_inner(req.map(Body::new)).not_top_level()
     }
 
@@ -104,7 +108,7 @@ where
 
     #[inline]
     fn call(&mut self, req: Request<B>) -> Self::Future {
-        self.oneshot_inner(req.map(Body::new)).not_top_level()
+        self.call_ref(req)
     }
 }
 
