@@ -57,7 +57,8 @@ impl<E> Route<E> {
         RouteFuture::new(method, BoxCloneSyncService::clone(&self.0).oneshot(req))
     }
 
-    /// Variant of [`Route::oneshot_inner`] that takes ownership of the route to avoid cloning.
+    /// Variant of [`Route::oneshot_inner`] that takes ownership of the route. The service is only
+    /// cloned if the route is shared.
     pub(crate) fn oneshot_inner_owned(self, req: Request) -> RouteFuture<E> {
         let method = req.method().clone();
         let svc = Arc::try_unwrap(self.0).unwrap_or_else(|svc| BoxCloneSyncService::clone(&svc));
