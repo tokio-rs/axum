@@ -165,7 +165,6 @@ where
             self.router
                 .inner
                 .catch_all_fallback
-                .clone()
                 .call_with_state(req, ())
         };
 

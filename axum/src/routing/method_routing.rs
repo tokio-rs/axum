@@ -1247,7 +1247,7 @@ where
         call!(req, CONNECT, connect);
         call!(req, QUERY, query);
 
-        let future = fallback.clone().call_with_state(req, state);
+        let future = fallback.call_with_state(req, state);
 
         match allow_header {
             AllowHeader::None => future.allow_header(Bytes::new()),

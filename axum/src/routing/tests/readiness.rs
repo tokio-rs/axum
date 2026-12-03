@@ -116,6 +116,19 @@ async fn services_are_polled_to_readiness_before_being_called() {
         )
         .nest_service("/nested", leaf())
         .nest_service("/root-service", Router::new().route_root_service(leaf()))
+        // `GET` isn't routed here, so it goes to the method router's fallback
+        .route(
+            "/method-fallback",
+            post(|| async { "ok" }).fallback_service(leaf()),
+        )
+        // Without a root route, `/nested-fallback` goes to the nested router's fallback
+        .nest_service(
+            "/nested-fallback",
+            Router::new()
+                .route("/", get(|| async { "ok" }))
+                .fallback_service(leaf())
+                .without_root_route(),
+        )
         .merge(Router::new().route_service("/merged", leaf()));
     let app = layered(app).fallback_service(leaf());
 
@@ -126,6 +139,8 @@ async fn services_are_polled_to_readiness_before_being_called() {
         "/handler-layered",
         "/nested/x",
         "/root-service",
+        "/method-fallback",
+        "/nested-fallback",
         "/merged",
         "/fallback",
     ] {

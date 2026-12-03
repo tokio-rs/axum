@@ -554,10 +554,7 @@ where
             Err((req, state)) => (req, state),
         };
 
-        self.inner
-            .catch_all_fallback
-            .clone()
-            .call_with_state(req, state)
+        self.inner.catch_all_fallback.call_with_state(req, state)
     }
 
     /// Convert the router into a borrowed [`Service`] with a fixed request body type, to aid type
@@ -852,11 +849,11 @@ where
         }
     }
 
-    fn call_with_state(self, req: Request, state: S) -> RouteFuture<E> {
+    fn call_with_state(&self, req: Request, state: S) -> RouteFuture<E> {
         match self {
-            Self::Default(route) | Self::Service(route) => route.oneshot_inner_owned(req),
+            Self::Default(route) | Self::Service(route) => route.oneshot_inner(req),
             Self::BoxedHandler(handler) => {
-                let route = handler.into_route(state);
+                let route = handler.clone().into_route(state);
                 route.oneshot_inner_owned(req)
             }
         }
