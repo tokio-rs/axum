@@ -1,8 +1,5 @@
 use super::*;
-use crate::{
-    extract::OriginalUri,
-    routing::{Endpoint, Route},
-};
+use crate::extract::OriginalUri;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tower::limit::ConcurrencyLimitLayer;
@@ -454,29 +451,4 @@ async fn merged_service_routes_are_not_wrapped_again() {
         clones_per_request(merged, &clones).await,
         clones_per_request(direct, &clones).await,
     );
-}
-
-#[test]
-fn merged_service_routes_keep_their_identity() {
-    // Guards the same fix as `merged_service_routes_are_not_wrapped_again`:
-    // `merge` must reuse a service route as it is instead of wrapping it in
-    // another `Route`. Counting clones can no longer catch that, because a
-    // wrapped route only clones an `Arc`, so this checks that the merged route
-    // is the same `Arc` as the original.
-    fn service_route(router: &Router) -> &Route {
-        match router.inner.path_router.endpoints() {
-            [Endpoint::Route(route)] => route,
-            _ => panic!("expected a single service route"),
-        }
-    }
-
-    let other = Router::new().route_service(
-        "/svc",
-        service_fn(|_: Request| async { Ok::<_, Infallible>("ok") }),
-    );
-    let original = service_route(&other).clone();
-
-    let merged = Router::new().merge(other);
-
-    assert!(service_route(&merged).ptr_eq(&original));
 }

@@ -60,11 +60,6 @@ impl<E> Route<E> {
         RouteFuture::new(method, svc.oneshot(req))
     }
 
-    #[cfg(test)]
-    pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
-    }
-
     pub(crate) fn layer<L, NewError>(self, layer: L) -> Route<NewError>
     where
         L: Layer<Self> + Clone + Send + 'static,

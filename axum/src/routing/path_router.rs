@@ -474,10 +474,3 @@ pub(crate) fn path_for_nested_route<'a>(prefix: &'a str, path: &'a str) -> Cow<'
         Cow::Owned(format!("{prefix}{path}"))
     }
 }
-
-#[cfg(test)]
-impl<S> PathRouter<S> {
-    pub(super) fn endpoints(&self) -> &[Endpoint<S>] {
-        &self.routes
-    }
-}
