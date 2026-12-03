@@ -142,6 +142,8 @@ async fn services_are_polled_to_readiness_before_being_called() {
         "/method-fallback",
         "/nested-fallback",
         "/merged",
+        // The fallback is registered at both `/` and the catch-all path
+        "/",
         "/fallback",
     ] {
         send_twice(app.clone(), uri).await;

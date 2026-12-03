@@ -61,21 +61,6 @@ macro_rules! panic_on_err {
     };
 }
 
-const TAKE_ONCE_ROUTE_PANIC_MSG: &str =
-    "TakeOnceRoute called more than once; if this was not triggered by an intentional test, this should never happen. Please file an issue.";
-
-fn take_route_or_internal_error(service: &mut Option<Route>) -> Route {
-    service.take().unwrap_or_else(|| {
-        if cfg!(debug_assertions) {
-            panic!("{TAKE_ONCE_ROUTE_PANIC_MSG}");
-        }
-
-        Route::new(service_fn(|_req: Request| async move {
-            Ok::<_, Infallible>(http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
-        }))
-    })
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct RouteId(usize);
 
@@ -486,26 +471,18 @@ where
     }
 
     fn fallback_endpoint(self, endpoint: Endpoint<S>) -> Self {
-        // TODO make this better.
-        // We need the returned `Service` to be `Clone` and the function inside `service_fn` to be
-        // `FnMut` so instead of just using the owned service, we do this trick with `Option`. We
-        // know this will be called just once so it's fine. We're doing that so that we avoid one
-        // clone inside `oneshot_inner` so that the `Router` and subsequently the `State` is not
-        // cloned too much.
         tap_inner!(self, mut this => {
             _ = this.path_router.route_endpoint(
                 "/",
                 endpoint.clone().layer(
                     layer_fn(
-                        |service: Route| {
-                            let mut service = Some(service);
+                        |route: Route| {
                             service_fn(
                                 #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
                                 move |mut request: Request| {
                                     #[cfg(feature = "matched-path")]
                                     request.extensions_mut().remove::<MatchedPath>();
-                                    let route = take_route_or_internal_error(&mut service);
-                                    route.oneshot_inner_owned(request)
+                                    route.oneshot_inner(request)
                                 }
                             )
                         }
@@ -517,15 +494,13 @@ where
                 FALLBACK_PARAM_PATH,
                 endpoint.layer(
                     layer_fn(
-                        |service: Route| {
-                            let mut service = Some(service);
+                        |route: Route| {
                             service_fn(
                                 #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
                                 move |mut request: Request| {
                                     #[cfg(feature = "matched-path")]
                                     request.extensions_mut().remove::<MatchedPath>();
-                                    let route = take_route_or_internal_error(&mut service);
-                                    route.oneshot_inner_owned(request)
+                                    route.oneshot_inner(request)
                                 }
                             )
                         }
