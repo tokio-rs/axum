@@ -7,7 +7,7 @@ use axum_core::{extract::Request, response::IntoResponse};
 use bytes::Bytes;
 use http::{
     header::{self, CONTENT_LENGTH},
-    HeaderMap, HeaderValue, Method,
+    HeaderMap, HeaderValue, Method, StatusCode,
 };
 use pin_project_lite::pin_project;
 use std::{
@@ -159,6 +159,8 @@ impl<E> Future for RouteFuture<E> {
             {
                 error!("response to CONNECT with nonempty body");
                 res = res.map(|_| Body::empty());
+                res.headers_mut().remove(&CONTENT_LENGTH);
+                res.headers_mut().remove(&header::TRANSFER_ENCODING);
             }
         } else if *this.top_level {
             if res.status() == http::StatusCode::METHOD_NOT_ALLOWED {
@@ -168,7 +170,7 @@ impl<E> Future for RouteFuture<E> {
             }
 
             // make sure to set content-length before removing the body
-            set_content_length(&res.size_hint(), res.headers_mut());
+            set_content_length(&mut res);
 
             if *this.method == Method::HEAD {
                 *res.body_mut() = Body::empty();
@@ -191,12 +193,20 @@ fn set_allow_header(headers: &mut HeaderMap, allow_header: &mut Option<Bytes>) {
     }
 }
 
-fn set_content_length(size_hint: &http_body::SizeHint, headers: &mut HeaderMap) {
-    if headers.contains_key(CONTENT_LENGTH) {
+fn set_content_length(res: &mut Response) {
+    // RFC 9110 §8.6 forbids Content-Length on 1xx and 204. On 304 it describes
+    // the corresponding 200 response, so we cannot infer it from this body.
+    if res.status().is_informational()
+        || matches!(
+            res.status(),
+            StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED
+        )
+        || res.headers().contains_key(CONTENT_LENGTH)
+    {
         return;
     }
 
-    if let Some(size) = size_hint.exact() {
+    if let Some(size) = res.size_hint().exact() {
         let header_value = if size == 0 {
             #[allow(clippy::declare_interior_mutable_const)]
             const ZERO: HeaderValue = HeaderValue::from_static("0");
@@ -207,7 +217,7 @@ fn set_content_length(size_hint: &http_body::SizeHint, headers: &mut HeaderMap) 
             HeaderValue::from_str(buffer.format(size)).unwrap()
         };
 
-        headers.insert(CONTENT_LENGTH, header_value);
+        res.headers_mut().insert(CONTENT_LENGTH, header_value);
     }
 }
 
@@ -245,6 +255,43 @@ mod tests {
     fn traits() {
         use crate::test_helpers::*;
         assert_send::<Route<()>>();
+    }
+
+    #[crate::test]
+    async fn content_length_for_empty_responses() {
+        for (status, expected_length) in [
+            (StatusCode::OK, Some("0")),
+            (StatusCode::NOT_MODIFIED, None),
+            (StatusCode::NO_CONTENT, None),
+            (StatusCode::CONTINUE, None),
+        ] {
+            let app = Router::new().route("/", get(move || async move { (status, Body::empty()) }));
+            let res = app.oneshot(Request::new(Body::empty())).await.unwrap();
+
+            assert_eq!(res.status(), status);
+            assert_eq!(
+                res.headers().get(CONTENT_LENGTH),
+                expected_length.map(HeaderValue::from_static).as_ref(),
+                "{status}",
+            );
+        }
+    }
+
+    #[crate::test]
+    async fn not_modified_preserves_explicit_content_length() {
+        let app = Router::new().route(
+            "/",
+            get(|| async {
+                (
+                    StatusCode::NOT_MODIFIED,
+                    [(CONTENT_LENGTH, "42")],
+                    Body::empty(),
+                )
+            }),
+        );
+        let res = app.oneshot(Request::new(Body::empty())).await.unwrap();
+
+        assert_eq!(res.headers()[CONTENT_LENGTH], "42");
     }
 
     #[crate::test]

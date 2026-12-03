@@ -9,66 +9,35 @@ use tower_layer::Layer;
 use tower_service::Service;
 
 use super::{
-    future::RouteFuture, strip_prefix::StripPrefix, url_params, Endpoint, MethodRouter, Route,
-    RouteId, NEST_TAIL_PARAM,
+    future::RouteFuture, nested::NestedRootMarker, strip_prefix::StripPrefix, url_params, Endpoint,
+    MethodRouter, RootNestBehavior, Route, RouteId, NEST_TAIL_PARAM,
 };
 
 pub(super) struct PathRouter<S> {
     routes: Vec<Endpoint<S>>,
     node: Arc<Node>,
-    v7_checks: bool,
 }
 
-fn validate_path(v7_checks: bool, path: &str) -> Result<(), &'static str> {
+fn validate_path(path: &str) -> Result<(), &'static str> {
     if path.is_empty() {
         return Err("Paths must start with a `/`. Use \"/\" for root routes");
     } else if !path.starts_with('/') {
         return Err("Paths must start with a `/`");
     }
 
-    if v7_checks {
-        validate_v07_paths(path)?;
-    }
-
     Ok(())
-}
-
-fn validate_v07_paths(path: &str) -> Result<(), &'static str> {
-    path.split('/')
-        .find_map(|segment| {
-            if segment.starts_with(':') {
-                Some(Err(
-                    "Path segments must not start with `:`. For capture groups, use \
-                `{capture}`. If you meant to literally match a segment starting with \
-                a colon, call `without_v07_checks` on the router.",
-                ))
-            } else if segment.starts_with('*') {
-                Some(Err(
-                    "Path segments must not start with `*`. For wildcard capture, use \
-                `{*wildcard}`. If you meant to literally match a segment starting with \
-                an asterisk, call `without_v07_checks` on the router.",
-                ))
-            } else {
-                None
-            }
-        })
-        .unwrap_or(Ok(()))
 }
 
 impl<S> PathRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    pub(super) fn without_v07_checks(&mut self) {
-        self.v7_checks = false;
-    }
-
     pub(super) fn route(
         &mut self,
         path: &str,
         method_router: MethodRouter<S>,
     ) -> Result<(), Cow<'static, str>> {
-        validate_path(self.v7_checks, path)?;
+        validate_path(path)?;
 
         if let Some((route_id, Endpoint::MethodRouter(prev_method_router))) = self
             .node
@@ -122,7 +91,7 @@ where
         path: &str,
         endpoint: Endpoint<S>,
     ) -> Result<(), Cow<'static, str>> {
-        validate_path(self.v7_checks, path)?;
+        validate_path(path)?;
 
         self.new_route(path, endpoint)?;
 
@@ -144,14 +113,7 @@ where
     }
 
     pub(super) fn merge(&mut self, other: Self) -> Result<(), Cow<'static, str>> {
-        let Self {
-            routes,
-            node,
-            v7_checks,
-        } = other;
-
-        // If either of the two did not allow paths starting with `:` or `*`, do not allow them for the merged router either.
-        self.v7_checks |= v7_checks;
+        let Self { routes, node } = other;
 
         for (id, route) in routes.into_iter().enumerate() {
             let route_id = RouteId(id);
@@ -162,7 +124,8 @@ where
 
             match route {
                 Endpoint::MethodRouter(method_router) => self.route(path, method_router)?,
-                Endpoint::Route(route) => self.route_service(path, route)?,
+                // `route_service` would wrap this `Route` in another `Route`
+                endpoint @ Endpoint::Route(_) => self.route_endpoint(path, endpoint)?,
             }
         }
 
@@ -173,15 +136,28 @@ where
         &mut self,
         path_to_nest_at: &str,
         router: Self,
+        root_behavior: &RootNestBehavior<S>,
     ) -> Result<(), Cow<'static, str>> {
-        let prefix = validate_nest_path(self.v7_checks, path_to_nest_at)?;
+        /// Like [`RootNestBehavior`] but with the explicit root endpoint handled.
+        enum EmptiedRootNestBehavior {
+            RootOnly,
+            SlashOnly,
+            RootAndSlash,
+        }
 
-        let Self {
-            routes,
-            node,
-            // Ignore the configuration of the nested router
-            v7_checks: _,
-        } = router;
+        let prefix = validate_nest_path(path_to_nest_at)?;
+
+        let Self { routes, node } = router;
+
+        let root_behavior = match root_behavior {
+            RootNestBehavior::ExplicitRoot(endpoint) => {
+                self.add_nested_route(path_to_nest_at, prefix, "", endpoint.clone())?;
+                EmptiedRootNestBehavior::SlashOnly
+            }
+            RootNestBehavior::RootOnly => EmptiedRootNestBehavior::RootOnly,
+            RootNestBehavior::SlashOnly => EmptiedRootNestBehavior::SlashOnly,
+            RootNestBehavior::RootAndSlash => EmptiedRootNestBehavior::RootAndSlash,
+        };
 
         for (id, endpoint) in routes.into_iter().enumerate() {
             let route_id = RouteId(id);
@@ -190,19 +166,47 @@ where
                 .get(&route_id)
                 .expect("no path for route id. This is a bug in axum. Please file an issue");
 
-            let path = path_for_nested_route(prefix, inner_path);
+            if &**inner_path == "/" {
+                match &root_behavior {
+                    EmptiedRootNestBehavior::RootOnly => {
+                        self.add_nested_route(path_to_nest_at, prefix, "", endpoint)?;
+                    }
+                    EmptiedRootNestBehavior::SlashOnly => {
+                        self.add_nested_route(path_to_nest_at, prefix, "/", endpoint)?;
+                    }
+                    EmptiedRootNestBehavior::RootAndSlash => {
+                        self.add_nested_route(path_to_nest_at, prefix, "", endpoint.clone())?;
+                        self.add_nested_route(path_to_nest_at, prefix, "/", endpoint)?;
+                    }
+                }
+                continue;
+            }
 
-            let layer = (
-                StripPrefix::layer(prefix),
-                SetNestedPath::layer(path_to_nest_at),
-            );
-            match endpoint.layer(layer) {
-                Endpoint::MethodRouter(method_router) => {
-                    self.route(&path, method_router)?;
-                }
-                Endpoint::Route(route) => {
-                    self.route_endpoint(&path, Endpoint::Route(route))?;
-                }
+            self.add_nested_route(path_to_nest_at, prefix, inner_path, endpoint)?;
+        }
+
+        Ok(())
+    }
+
+    fn add_nested_route(
+        &mut self,
+        path_to_nest_at: &str,
+        prefix: &str,
+        inner_path: &str,
+        endpoint: Endpoint<S>,
+    ) -> Result<(), Cow<'static, str>> {
+        let path = path_for_nested_route(prefix, inner_path);
+
+        let layer = (
+            StripPrefix::layer(prefix),
+            SetNestedPath::layer(path_to_nest_at),
+        );
+        match endpoint.layer(layer) {
+            Endpoint::MethodRouter(method_router) => {
+                self.route(&path, method_router)?;
+            }
+            Endpoint::Route(route) => {
+                self.route_endpoint(&path, Endpoint::Route(route))?;
             }
         }
 
@@ -219,14 +223,9 @@ where
         T::Response: IntoResponse,
         T::Future: Send + 'static,
     {
-        let path = validate_nest_path(self.v7_checks, path_to_nest_at)?;
-        let prefix = path;
+        let prefix = validate_nest_path(path_to_nest_at)?;
 
-        let path = if path.ends_with('/') {
-            format!("{path}{{*{NEST_TAIL_PARAM}}}")
-        } else {
-            format!("{path}/{{*{NEST_TAIL_PARAM}}}")
-        };
+        let path = format!("{prefix}/{{*{NEST_TAIL_PARAM}}}");
 
         let layer = (
             StripPrefix::layer(prefix),
@@ -240,10 +239,8 @@ where
         // prefix itself. Otherwise if you were to nest at `/foo` then `/foo` itself
         // wouldn't match, which it should
         self.route_endpoint(prefix, endpoint.clone())?;
-        if !prefix.ends_with('/') {
-            // same goes for `/foo/`, that should also match
-            self.route_endpoint(&format!("{prefix}/"), endpoint)?;
-        }
+        // same goes for `/foo/`, that should also match
+        self.route_endpoint(&format!("{prefix}/"), endpoint)?;
 
         Ok(())
     }
@@ -265,7 +262,6 @@ where
         Self {
             routes,
             node: self.node,
-            v7_checks: self.v7_checks,
         }
     }
 
@@ -294,7 +290,6 @@ where
         Self {
             routes,
             node: self.node,
-            v7_checks: self.v7_checks,
         }
     }
 
@@ -317,7 +312,6 @@ where
         PathRouter {
             routes,
             node: self.node,
-            v7_checks: self.v7_checks,
         }
     }
 
@@ -335,6 +329,15 @@ where
                 let original_uri = OriginalUri(req.uri().clone());
                 req.extensions_mut().insert(original_uri);
             }
+        }
+
+        if req.uri().path() == "/"
+            && matches!(
+                req.extensions().get::<NestedRootMarker>(),
+                Some(NestedRootMarker::Slash)
+            )
+        {
+            return Err((req, state));
         }
 
         let (mut parts, body) = req.into_parts();
@@ -377,7 +380,6 @@ impl<S> Default for PathRouter<S> {
         Self {
             routes: Default::default(),
             node: Default::default(),
-            v7_checks: true,
         }
     }
 }
@@ -396,7 +398,6 @@ impl<S> Clone for PathRouter<S> {
         Self {
             routes: self.routes.clone(),
             node: self.node.clone(),
-            v7_checks: self.v7_checks,
         }
     }
 }
@@ -442,12 +443,15 @@ impl fmt::Debug for Node {
     }
 }
 
-fn validate_nest_path(v7_checks: bool, path: &str) -> Result<&str, &'static str> {
+fn validate_nest_path(path: &str) -> Result<&str, &'static str> {
     if !path.starts_with('/') {
         return Err("Nesting paths must start with a `/`.");
     }
     if path.len() < 2 {
         return Err("Nesting at `/` is not supported.");
+    }
+    if path.ends_with("/") {
+        return Err("Nesting paths must not end with a `/`.");
     }
 
     if path.split('/').any(|segment| {
@@ -456,22 +460,17 @@ fn validate_nest_path(v7_checks: bool, path: &str) -> Result<&str, &'static str>
         return Err("Invalid route: nested routes cannot contain wildcards (*)");
     }
 
-    if v7_checks {
-        validate_v07_paths(path)?;
-    }
-
     Ok(path)
 }
 
 pub(crate) fn path_for_nested_route<'a>(prefix: &'a str, path: &'a str) -> Cow<'a, str> {
     debug_assert!(prefix.starts_with('/'));
-    debug_assert!(path.starts_with('/'));
+    debug_assert!(!prefix.ends_with('/'));
 
-    if prefix.ends_with('/') {
-        format!("{prefix}{}", path.trim_start_matches('/')).into()
-    } else if path == "/" {
-        prefix.into()
+    if path.is_empty() {
+        Cow::Borrowed(prefix)
     } else {
-        format!("{prefix}{path}").into()
+        debug_assert!(path.starts_with('/'));
+        Cow::Owned(format!("{prefix}{path}"))
     }
 }

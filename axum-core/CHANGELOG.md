@@ -16,10 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   others) now returns a body of unknown size.
 - **fixed:** Make the `BytesMut` extractor ignore non-data frames from custom
   request bodies, matching the `Bytes` extractor ([#3811])
+- **fixed:** `BodyDataStream` no longer reports invalid values in `Stream::size_hint` ([#3925])
+- **fixed:** `ForceStatusCode` now overrides the status even when response parts
+  fail to convert ([#3934])
 
 [#3721]: https://github.com/tokio-rs/axum/pull/3721
 [#3742]: https://github.com/tokio-rs/axum/pull/3742
 [#3811]: https://github.com/tokio-rs/axum/pull/3811
+[#3925]: https://github.com/tokio-rs/axum/pull/3925
+[#3934]: https://github.com/tokio-rs/axum/pull/3934
 
 # 0.5.6
 
@@ -205,7 +210,7 @@ Yanked from crates.io due to unforeseen breaking change, see [#3190] for details
 
 - **breaking:** Added default limit to how much data `Bytes::from_request` will
   consume. Previously it would attempt to consume the entire request body
-  without checking its length. This meant if a malicious peer sent an large (or
+  without checking its length. This meant if a malicious peer sent a large (or
   infinite) request body your server might run out of memory and crash.
 
   The default limit is at 2 MB and can be disabled by adding the new
@@ -235,7 +240,7 @@ Yanked from crates.io due to unforeseen breaking change, see [#3190] for details
 
 - **breaking:** Added default limit to how much data `Bytes::from_request` will
   consume. Previously it would attempt to consume the entire request body
-  without checking its length. This meant if a malicious peer sent an large (or
+  without checking its length. This meant if a malicious peer sent a large (or
   infinite) request body your server might run out of memory and crash.
 
   The default limit is at 2 MB and can be disabled by adding the new
