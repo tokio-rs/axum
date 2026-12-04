@@ -152,6 +152,7 @@ use http::{
     Method, StatusCode, Version,
 };
 use hyper_util::rt::TokioIo;
+#[cfg(not(feature = "openssl"))]
 use sha1::{Digest, Sha1};
 use std::{
     borrow::Cow,
@@ -988,6 +989,21 @@ impl From<Message> for Vec<u8> {
     }
 }
 
+/// RFC 6455 section 1.3's handshake accept key: `base64(SHA1(key + GUID))`.
+#[cfg(feature = "openssl")]
+fn sign(key: &[u8]) -> HeaderValue {
+    use base64::engine::Engine as _;
+
+    let digest = openssl::hash::hash(
+        openssl::hash::MessageDigest::sha1(),
+        &[key, &b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"[..]].concat(),
+    )
+    .expect("SHA-1 is available in a correctly linked OpenSSL");
+    let b64 = Bytes::from(base64::engine::general_purpose::STANDARD.encode(digest));
+    HeaderValue::from_maybe_shared(b64).expect("base64 is a valid value")
+}
+
+#[cfg(not(feature = "openssl"))]
 fn sign(key: &[u8]) -> HeaderValue {
     use base64::engine::Engine as _;
 
@@ -1157,6 +1173,16 @@ pub mod close_code {
 #[cfg(test)]
 mod tests {
     use std::future::ready;
+
+    // RFC 6455 section 1.3's own worked example, so whichever backend is
+    // active for a given feature build is verified against the same vector.
+    #[test]
+    fn sign_matches_the_rfc_6455_example() {
+        assert_eq!(
+            sign(b"dGhlIHNhbXBsZSBub25jZQ=="),
+            HeaderValue::from_static("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
+        );
+    }
 
     use super::*;
     use crate::{routing::any, test_helpers::spawn_service, Router};

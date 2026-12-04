@@ -506,6 +506,7 @@
 //! `tower-log` | Enables `tower`'s `log` feature |
 //! `tracing` | Log rejections from built-in extractors | <span role="img" aria-label="Default feature">✔</span>
 //! `ws` | Enables WebSockets support via [`extract::ws`] |
+//! `openssl` | Routes the WebSocket accept-key hash through OpenSSL instead of the RustCrypto `sha1` crate |
 //! `form` | Enables the `Form` extractor | <span role="img" aria-label="Default feature">✔</span>
 //! `query` | Enables the `Query` extractor | <span role="img" aria-label="Default feature">✔</span>
 //!
