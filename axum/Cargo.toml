@@ -86,6 +86,14 @@ ws = [
     "dep:sha1",
     "dep:base64",
 ]
+# Routes the `Sec-WebSocket-Accept` handshake hash (RFC 6455 section 1.3)
+# through the system OpenSSL instead of the RustCrypto `sha1` crate. The
+# handshake hash is an opaque framing value rather than a security-sensitive
+# use of SHA-1, but deployments that require every hash operation to run in a
+# validated module (for example FIPS 140-3) still need it selectable. Not
+# available on 32-bit ARM musl targets, where `openssl-sys` cannot be built;
+# those targets fall back to the `sha1` implementation.
+openssl = ["ws", "dep:openssl"]
 
 __private_docs = [
     # We re-export some docs from axum-core via #[doc(inline)],
@@ -100,6 +108,14 @@ __private_docs = [
 # This feature is used to enable private test helper usage
 # in `axum-core` and `axum-extra`.
 __private = ["tokio", "http1", "dep:reqwest"]
+
+# `openssl-sys` needs an OpenSSL for the target, which does not exist for
+# 32-bit ARM musl (the `armv5te-unknown-linux-musleabi` target is checked in
+# CI with `--all-features`), so the `openssl` feature falls back to `sha1`
+# there. Keep this cfg in sync with the cfgs on `sign` in
+# `src/extract/ws.rs`.
+[target.'cfg(not(all(target_arch = "arm", target_os = "linux", target_env = "musl")))'.dependencies]
+openssl = { version = "0.10.57", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { package = "tokio", version = "1.44", features = ["time", "rt", "net"], optional = true }
