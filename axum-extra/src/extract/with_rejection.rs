@@ -23,7 +23,7 @@ use crate::routing::TypedPath;
 ///
 /// ```rust
 /// use axum::extract::rejection::JsonRejection;
-/// use axum::response::{Response, IntoResponse};
+/// use axum::response::{IntoResponse, Response};
 /// use axum::Json;
 /// use axum_extra::extract::WithRejection;
 /// use serde::Deserialize;

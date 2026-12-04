@@ -14,12 +14,12 @@ use http::request::Parts;
 /// # Example
 ///
 /// ```rust
-/// use axum_extra::extract::Cached;
 /// use axum::{
 ///     extract::FromRequestParts,
+///     http::{request::Parts, StatusCode},
 ///     response::{IntoResponse, Response},
-///     http::{StatusCode, request::Parts},
 /// };
+/// use axum_extra::extract::Cached;
 ///
 /// #[derive(Clone)]
 /// struct Session { /* ... */ }

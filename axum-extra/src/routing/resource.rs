@@ -9,8 +9,8 @@ use axum::{
 /// # Example
 ///
 /// ```rust
-/// use axum::{Router, routing::get, extract::Path};
-/// use axum_extra::routing::{RouterExt, Resource};
+/// use axum::{extract::Path, routing::get, Router};
+/// use axum_extra::routing::{Resource, RouterExt};
 ///
 /// let users = Resource::named("users")
 ///     // Define a route for `GET /users`

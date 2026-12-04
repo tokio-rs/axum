@@ -21,16 +21,16 @@ use std::{convert::Infallible, fmt, marker::PhantomData};
 ///
 /// ```rust
 /// use axum::{
-///     Router,
-///     routing::{post, get},
 ///     extract::FromRef,
-///     response::{IntoResponse, Redirect},
 ///     http::StatusCode,
+///     response::{IntoResponse, Redirect},
+///     routing::{get, post},
+///     Router,
 /// };
 /// use axum_extra::{
-///     TypedHeader,
+///     extract::cookie::{Cookie, Key, SignedCookieJar},
 ///     headers::authorization::{Authorization, Bearer},
-///     extract::cookie::{SignedCookieJar, Cookie, Key},
+///     TypedHeader,
 /// };
 ///
 /// async fn create_session(
@@ -96,8 +96,8 @@ use std::{convert::Infallible, fmt, marker::PhantomData};
 /// ```rust
 /// # use axum::extract::FromRef;
 /// # use axum_extra::extract::cookie::{PrivateCookieJar, Cookie, Key};
-/// use std::sync::Arc;
 /// use std::ops::Deref;
+/// use std::sync::Arc;
 ///
 /// #[derive(Clone)]
 /// struct AppState(Arc<InnerState>);
@@ -211,8 +211,8 @@ impl<K> SignedCookieJar<K> {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::SignedCookieJar;
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::SignedCookieJar;
     ///
     /// async fn handle(jar: SignedCookieJar) {
     ///     let value: Option<String> = jar
@@ -230,8 +230,8 @@ impl<K> SignedCookieJar<K> {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::{SignedCookieJar, Cookie};
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::{Cookie, SignedCookieJar};
     ///
     /// async fn handle(jar: SignedCookieJar) -> SignedCookieJar {
     ///     jar.remove(Cookie::from("foo"))
@@ -249,8 +249,8 @@ impl<K> SignedCookieJar<K> {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::{SignedCookieJar, Cookie};
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::{Cookie, SignedCookieJar};
     ///
     /// async fn handle(jar: SignedCookieJar) -> SignedCookieJar {
     ///     jar.add(Cookie::new("foo", "bar"))

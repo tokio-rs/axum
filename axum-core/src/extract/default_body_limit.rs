@@ -27,10 +27,10 @@ use tower_layer::Layer;
 ///
 /// ```
 /// use axum::{
-///     Router,
-///     routing::post,
 ///     body::Body,
-///     extract::{Request, DefaultBodyLimit},
+///     extract::{DefaultBodyLimit, Request},
+///     routing::post,
+///     Router,
 /// };
 ///
 /// let app = Router::new()
@@ -51,10 +51,10 @@ use tower_layer::Layer;
 ///
 /// ```
 /// use axum::{
-///     Router,
-///     routing::post,
 ///     body::Body,
-///     extract::{Request, DefaultBodyLimit},
+///     extract::{DefaultBodyLimit, Request},
+///     routing::post,
+///     Router,
 /// };
 ///
 /// let app = Router::new()
@@ -98,10 +98,10 @@ impl DefaultBodyLimit {
     ///
     /// ```
     /// use axum::{
-    ///     Router,
-    ///     routing::get,
-    ///     body::{Bytes, Body},
+    ///     body::{Body, Bytes},
     ///     extract::DefaultBodyLimit,
+    ///     routing::get,
+    ///     Router,
     /// };
     /// use tower_http::limit::RequestBodyLimitLayer;
     ///
@@ -132,10 +132,10 @@ impl DefaultBodyLimit {
     ///
     /// ```
     /// use axum::{
-    ///     Router,
-    ///     routing::get,
-    ///     body::{Bytes, Body},
+    ///     body::{Body, Bytes},
     ///     extract::DefaultBodyLimit,
+    ///     routing::get,
+    ///     Router,
     /// };
     ///
     /// let app: Router<()> = Router::new()
@@ -164,8 +164,8 @@ impl DefaultBodyLimit {
     ///
     /// ```
     /// use axum::{
-    ///     extract::{DefaultBodyLimit, FromRequest, rejection::BytesRejection, Request},
     ///     body::Bytes,
+    ///     extract::{rejection::BytesRejection, DefaultBodyLimit, FromRequest, Request},
     /// };
     ///
     /// struct Bytes1KB(Bytes);

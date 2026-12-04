@@ -42,14 +42,14 @@ use std::marker::PhantomData;
 ///
 /// ```rust,no_run
 /// use axum::{
+///     response::{IntoResponse, Response},
 ///     routing::post,
 ///     Router,
-///     response::{IntoResponse, Response}
 /// };
 /// use axum_extra::extract::JsonDeserializer;
+/// use http::StatusCode;
 /// use serde::Deserialize;
 /// use std::borrow::Cow;
-/// use http::StatusCode;
 ///
 /// #[derive(Deserialize)]
 /// struct Data<'a> {

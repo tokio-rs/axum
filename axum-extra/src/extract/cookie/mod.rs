@@ -49,15 +49,15 @@ pub use cookie::Key;
 ///
 /// ```rust
 /// use axum::{
-///     Router,
-///     routing::{post, get},
-///     response::{IntoResponse, Redirect},
 ///     http::StatusCode,
+///     response::{IntoResponse, Redirect},
+///     routing::{get, post},
+///     Router,
 /// };
 /// use axum_extra::{
-///     TypedHeader,
+///     extract::cookie::{Cookie, CookieJar},
 ///     headers::authorization::{Authorization, Bearer},
-///     extract::cookie::{CookieJar, Cookie},
+///     TypedHeader,
 /// };
 ///
 /// async fn create_session(
@@ -156,8 +156,8 @@ impl CookieJar {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::CookieJar;
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::CookieJar;
     ///
     /// async fn handle(jar: CookieJar) {
     ///     let value: Option<String> = jar
@@ -175,8 +175,8 @@ impl CookieJar {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::{CookieJar, Cookie};
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::{Cookie, CookieJar};
     ///
     /// async fn handle(jar: CookieJar) -> CookieJar {
     ///     jar.remove(Cookie::from("foo"))
@@ -194,8 +194,8 @@ impl CookieJar {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::{CookieJar, Cookie};
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::{Cookie, CookieJar};
     ///
     /// async fn handle(jar: CookieJar) -> CookieJar {
     ///     jar.add(Cookie::new("foo", "bar"))

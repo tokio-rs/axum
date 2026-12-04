@@ -11,8 +11,11 @@ use std::{convert::Infallible, fmt};
 ///
 /// ```rust
 /// use axum::{
-///     response::{ResponseParts, IntoResponse, IntoResponseParts, Response},
-///     http::{StatusCode, header::{HeaderName, HeaderValue}},
+///     http::{
+///         header::{HeaderName, HeaderValue},
+///         StatusCode,
+///     },
+///     response::{IntoResponse, IntoResponseParts, Response, ResponseParts},
 /// };
 ///
 /// // Hypothetical helper type for setting a single header

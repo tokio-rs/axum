@@ -20,16 +20,16 @@ use std::{convert::Infallible, fmt, marker::PhantomData};
 ///
 /// ```rust
 /// use axum::{
-///     Router,
-///     routing::{post, get},
 ///     extract::FromRef,
-///     response::{IntoResponse, Redirect},
 ///     http::StatusCode,
+///     response::{IntoResponse, Redirect},
+///     routing::{get, post},
+///     Router,
 /// };
 /// use axum_extra::{
-///     TypedHeader,
+///     extract::cookie::{Cookie, Key, PrivateCookieJar},
 ///     headers::authorization::{Authorization, Bearer},
-///     extract::cookie::{PrivateCookieJar, Cookie, Key},
+///     TypedHeader,
 /// };
 ///
 /// async fn set_secret(
@@ -79,8 +79,8 @@ use std::{convert::Infallible, fmt, marker::PhantomData};
 /// ```rust
 /// # use axum::extract::FromRef;
 /// # use axum_extra::extract::cookie::{PrivateCookieJar, Cookie, Key};
-/// use std::sync::Arc;
 /// use std::ops::Deref;
+/// use std::sync::Arc;
 ///
 /// #[derive(Clone)]
 /// struct AppState(Arc<InnerState>);
@@ -193,8 +193,8 @@ impl<K> PrivateCookieJar<K> {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::PrivateCookieJar;
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::PrivateCookieJar;
     ///
     /// async fn handle(jar: PrivateCookieJar) {
     ///     let value: Option<String> = jar
@@ -212,8 +212,8 @@ impl<K> PrivateCookieJar<K> {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::{PrivateCookieJar, Cookie};
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::{Cookie, PrivateCookieJar};
     ///
     /// async fn handle(jar: PrivateCookieJar) -> PrivateCookieJar {
     ///     jar.remove(Cookie::from("foo"))
@@ -231,8 +231,8 @@ impl<K> PrivateCookieJar<K> {
     /// # Example
     ///
     /// ```rust
-    /// use axum_extra::extract::cookie::{PrivateCookieJar, Cookie};
     /// use axum::response::IntoResponse;
+    /// use axum_extra::extract::cookie::{Cookie, PrivateCookieJar};
     ///
     /// async fn handle(jar: PrivateCookieJar) -> PrivateCookieJar {
     ///     jar.add(Cookie::new("foo", "bar"))

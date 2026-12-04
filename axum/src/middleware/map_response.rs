@@ -22,12 +22,7 @@ use tower_service::Service;
 /// # Example
 ///
 /// ```
-/// use axum::{
-///     Router,
-///     routing::get,
-///     middleware::map_response,
-///     response::Response,
-/// };
+/// use axum::{middleware::map_response, response::Response, routing::get, Router};
 ///
 /// async fn set_header<B>(mut response: Response<B>) -> Response<B> {
 ///     response.headers_mut().insert("x-foo", "foo".parse().unwrap());
@@ -46,13 +41,7 @@ use tower_service::Service;
 /// before calling the handler.
 ///
 /// ```
-/// use axum::{
-///     Router,
-///     routing::get,
-///     middleware::map_response,
-///     extract::Path,
-///     response::Response,
-/// };
+/// use axum::{extract::Path, middleware::map_response, response::Response, routing::get, Router};
 /// use std::collections::HashMap;
 ///
 /// async fn log_path_params<B>(
@@ -77,10 +66,10 @@ use tower_service::Service;
 ///
 /// ```
 /// use axum::{
-///     Router,
-///     routing::get,
 ///     middleware::map_response,
-///     response::{Response, IntoResponse},
+///     response::{IntoResponse, Response},
+///     routing::get,
+///     Router,
 /// };
 /// use std::collections::HashMap;
 ///
@@ -108,12 +97,8 @@ pub fn map_response<F, T>(f: F) -> MapResponseLayer<F, (), T> {
 ///
 /// ```rust
 /// use axum::{
-///     Router,
-///     http::StatusCode,
-///     routing::get,
-///     response::Response,
-///     middleware::map_response_with_state,
-///     extract::State,
+///     extract::State, http::StatusCode, middleware::map_response_with_state, response::Response,
+///     routing::get, Router,
 /// };
 ///
 /// #[derive(Clone)]

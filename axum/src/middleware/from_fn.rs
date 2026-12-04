@@ -34,12 +34,12 @@ use crate::{
 ///
 /// ```rust
 /// use axum::{
-///     Router,
-///     http,
-///     routing::get,
-///     response::Response,
-///     middleware::{self, Next},
 ///     extract::Request,
+///     http,
+///     middleware::{self, Next},
+///     response::Response,
+///     routing::get,
+///     Router,
 /// };
 ///
 /// async fn my_middleware(
@@ -65,12 +65,12 @@ use crate::{
 ///
 /// ```rust
 /// use axum::{
-///     Router,
 ///     extract::Request,
-///     http::{StatusCode, HeaderMap},
+///     http::{HeaderMap, StatusCode},
 ///     middleware::{self, Next},
 ///     response::Response,
 ///     routing::get,
+///     Router,
 /// };
 ///
 /// async fn auth(
@@ -125,12 +125,12 @@ pub fn from_fn<F, T>(f: F) -> FromFnLayer<F, (), T> {
 ///
 /// ```rust
 /// use axum::{
-///     Router,
-///     http::StatusCode,
-///     routing::get,
-///     response::{IntoResponse, Response},
-///     middleware::{self, Next},
 ///     extract::{Request, State},
+///     http::StatusCode,
+///     middleware::{self, Next},
+///     response::{IntoResponse, Response},
+///     routing::get,
+///     Router,
 /// };
 ///
 /// #[derive(Clone)]

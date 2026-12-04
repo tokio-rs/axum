@@ -37,9 +37,9 @@ impl<H, T, S> HandlerService<H, T, S> {
     ///
     /// ```rust
     /// use axum::{
-    ///     handler::Handler,
     ///     extract::State,
-    ///     http::{Uri, Method},
+    ///     handler::Handler,
+    ///     http::{Method, Uri},
     ///     response::IntoResponse,
     /// };
     /// use std::net::SocketAddr;
@@ -71,9 +71,9 @@ impl<H, T, S> HandlerService<H, T, S> {
     ///
     /// ```rust
     /// use axum::{
+    ///     extract::{ConnectInfo, State},
     ///     handler::Handler,
     ///     response::IntoResponse,
-    ///     extract::{ConnectInfo, State},
     /// };
     /// use std::net::SocketAddr;
     ///

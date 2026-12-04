@@ -11,8 +11,8 @@ use tower_layer::Identity;
 /// # Example
 ///
 /// ```
+/// use axum::{routing::get, Router};
 /// use axum_extra::middleware::option_layer;
-/// use axum::{Router, routing::get};
 /// use std::time::Duration;
 /// use tower_http::timeout::TimeoutLayer;
 ///

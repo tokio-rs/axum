@@ -42,11 +42,7 @@ use std::{fmt, sync::Arc};
 /// [`uuid`]: https://crates.io/crates/uuid
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::Path,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::Path, routing::get, Router};
 /// use uuid::Uuid;
 ///
 /// async fn users_teams_show(
@@ -62,11 +58,7 @@ use std::{fmt, sync::Arc};
 /// If the path contains only one parameter, then you can omit the tuple.
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::Path,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::Path, routing::get, Router};
 /// use uuid::Uuid;
 ///
 /// async fn user_info(Path(user_id): Path<Uuid>) {
@@ -81,11 +73,7 @@ use std::{fmt, sync::Arc};
 /// [`serde::Deserialize`]. This includes tuples and structs:
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::Path,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::Path, routing::get, Router};
 /// use serde::Deserialize;
 /// use uuid::Uuid;
 ///
@@ -119,11 +107,7 @@ use std::{fmt, sync::Arc};
 /// If you wish to capture all path parameters you can use `HashMap` or `Vec`:
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::Path,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::Path, routing::get, Router};
 /// use std::collections::HashMap;
 ///
 /// async fn params_map(
@@ -474,11 +458,7 @@ impl std::error::Error for FailedToDeserializePathParams {}
 /// # Example
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::RawPathParams,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::RawPathParams, routing::get, Router};
 ///
 /// async fn users_teams_show(params: RawPathParams) {
 ///     for (key, value) in &params {

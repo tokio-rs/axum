@@ -349,11 +349,11 @@ top_level_service_fn!(query_service, QUERY);
 ///
 /// ```rust
 /// use axum::{
+///     body::Body,
 ///     extract::Request,
 ///     routing::on,
+///     routing::{on_service, MethodFilter},
 ///     Router,
-///     body::Body,
-///     routing::{MethodFilter, on_service},
 /// };
 /// use http::Response;
 /// use std::convert::Infallible;
@@ -381,12 +381,7 @@ where
 /// # Example
 ///
 /// ```rust
-/// use axum::{
-///     extract::Request,
-///     Router,
-///     routing::any_service,
-///     body::Body,
-/// };
+/// use axum::{body::Body, extract::Request, routing::any_service, Router};
 /// use http::Response;
 /// use std::convert::Infallible;
 ///
@@ -402,12 +397,7 @@ where
 /// Additional methods can still be chained:
 ///
 /// ```rust
-/// use axum::{
-///     extract::Request,
-///     Router,
-///     routing::any_service,
-///     body::Body,
-/// };
+/// use axum::{body::Body, extract::Request, routing::any_service, Router};
 /// use http::Response;
 /// use std::convert::Infallible;
 ///
@@ -453,11 +443,7 @@ top_level_handler_fn!(query, QUERY);
 /// # Example
 ///
 /// ```rust
-/// use axum::{
-///     routing::on,
-///     Router,
-///     routing::MethodFilter,
-/// };
+/// use axum::{routing::on, routing::MethodFilter, Router};
 ///
 /// async fn handler() {}
 ///
@@ -479,10 +465,7 @@ where
 /// # Example
 ///
 /// ```rust
-/// use axum::{
-///     routing::any,
-///     Router,
-/// };
+/// use axum::{routing::any, Router};
 ///
 /// async fn handler() {}
 ///
@@ -494,10 +477,7 @@ where
 /// Additional methods can still be chained:
 ///
 /// ```rust
-/// use axum::{
-///     routing::any,
-///     Router,
-/// };
+/// use axum::{routing::any, Router};
 ///
 /// async fn handler() {}
 ///
@@ -524,8 +504,12 @@ where
 /// Whether or not `MethodRouter` implements [`Service`] depends on the state type it requires.
 ///
 /// ```
+/// use axum::{
+///     body::Body,
+///     extract::{Request, State},
+///     routing::get,
+/// };
 /// use tower::Service;
-/// use axum::{routing::get, extract::{State, Request}, body::Body};
 ///
 /// // this `MethodRouter` doesn't require any state, i.e. the state is `()`,
 /// let method_router = get(|| async {});
@@ -624,11 +608,7 @@ where
     /// # Example
     ///
     /// ```rust
-    /// use axum::{
-    ///     routing::get,
-    ///     Router,
-    ///     routing::MethodFilter
-    /// };
+    /// use axum::{routing::get, routing::MethodFilter, Router};
     ///
     /// async fn handler() {}
     ///
@@ -747,7 +727,7 @@ impl MethodRouter<(), Infallible> {
     /// ```rust
     /// use axum::{
     ///     handler::Handler,
-    ///     http::{Uri, Method},
+    ///     http::{Method, Uri},
     ///     response::IntoResponse,
     ///     routing::get,
     /// };
@@ -777,12 +757,7 @@ impl MethodRouter<(), Infallible> {
     /// See [`Router::into_make_service_with_connect_info`] for more details.
     ///
     /// ```rust
-    /// use axum::{
-    ///     handler::Handler,
-    ///     response::IntoResponse,
-    ///     extract::ConnectInfo,
-    ///     routing::get,
-    /// };
+    /// use axum::{extract::ConnectInfo, handler::Handler, response::IntoResponse, routing::get};
     /// use std::net::SocketAddr;
     ///
     /// async fn handler(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> String {
@@ -858,10 +833,10 @@ where
     ///
     /// ```rust
     /// use axum::{
-    ///     extract::Request,
-    ///     Router,
-    ///     routing::{MethodFilter, on_service},
     ///     body::Body,
+    ///     extract::Request,
+    ///     routing::{on_service, MethodFilter},
+    ///     Router,
     /// };
     /// use http::Response;
     /// use std::convert::Infallible;

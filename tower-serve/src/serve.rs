@@ -46,7 +46,7 @@ use crate::listener::Listener;
 /// Serving a [`Router`]:
 ///
 /// ```
-/// use axum::{Router, routing::get};
+/// use axum::{routing::get, Router};
 ///
 /// # async {
 /// let router = Router::new().route("/", get(|| async { "Hello, World!" }));
@@ -140,8 +140,12 @@ where
 /// # Example
 ///
 /// ```
+/// use axum::{
+///     routing::get,
+///     serve::{ConnectionLifetimeLimits, MaxConnectionAge},
+///     Router,
+/// };
 /// use std::time::Duration;
-/// use axum::{Router, routing::get, serve::{ConnectionLifetimeLimits, MaxConnectionAge}};
 ///
 /// # async {
 /// let router = Router::new().route("/", get(|| async { "Hello, World!" }));
@@ -318,8 +322,8 @@ fn sleep_or_pending(duration: Option<Duration>) -> Either<tokio::time::Sleep, Pe
 /// An executor that wraps every spawned task in a [`tracing`] span.
 ///
 /// ```
-/// use std::future::Future;
 /// use axum::serve::Executor;
+/// use std::future::Future;
 /// use tokio::task::JoinHandle;
 /// use tracing::Instrument;
 ///
@@ -394,7 +398,7 @@ where
     /// # Example
     ///
     /// ```
-    /// use axum::{Router, routing::get};
+    /// use axum::{routing::get, Router};
     ///
     /// # async {
     /// let router = Router::new().route("/", get(|| async { "Hello, World!" }));
@@ -460,7 +464,7 @@ where
     /// # Example
     ///
     /// ```
-    /// use axum::{Router, routing::get, serve::Executor};
+    /// use axum::{routing::get, serve::Executor, Router};
     /// # use std::future::Future;
     /// # use tokio::task::JoinHandle;
     /// #

@@ -25,10 +25,7 @@
 //! The "Hello, World!" of axum is:
 //!
 //! ```rust,no_run
-//! use axum::{
-//!     routing::get,
-//!     Router,
-//! };
+//! use axum::{routing::get, Router};
 //!
 //! #[tokio::main]
 //! async fn main() {
@@ -49,7 +46,7 @@
 //! [`Router`] is used to set up which paths go to which services:
 //!
 //! ```rust
-//! use axum::{Router, routing::get};
+//! use axum::{routing::get, Router};
 //!
 //! // our router
 //! let app = Router::new()
@@ -79,7 +76,7 @@
 //! how you pick apart the incoming request to get the parts your handler needs.
 //!
 //! ```rust
-//! use axum::extract::{Path, Query, Json};
+//! use axum::extract::{Json, Path, Query};
 //! use std::collections::HashMap;
 //!
 //! // `Path` gives you the path parameters and deserializes them.
@@ -158,11 +155,7 @@
 //! ## Using the [`State`] extractor
 //!
 //! ```rust,no_run
-//! use axum::{
-//!     extract::State,
-//!     routing::get,
-//!     Router,
-//! };
+//! use axum::{extract::State, routing::get, Router};
 //! use std::sync::Arc;
 //!
 //! struct AppState {
@@ -204,11 +197,7 @@
 //! configuration, database pools, or service clients:
 //!
 //! ```rust
-//! use axum::{
-//!     extract::State,
-//!     routing::get,
-//!     Router,
-//! };
+//! use axum::{extract::State, routing::get, Router};
 //!
 //! struct AppState {
 //!     // A database pool, service clients, configuration, etc.
@@ -264,7 +253,11 @@
 //! (requires the `macros` feature):
 //!
 //! ```rust
-//! use axum::{Router, routing::get, extract::{State, FromRef}};
+//! use axum::{
+//!     extract::{FromRef, State},
+//!     routing::get,
+//!     Router,
+//! };
 //!
 //! #[derive(Clone)]
 //! struct AppState {
@@ -308,11 +301,7 @@
 //! layer and extractor:
 //!
 //! ```rust,no_run
-//! use axum::{
-//!     extract::Extension,
-//!     routing::get,
-//!     Router,
-//! };
+//! use axum::{extract::Extension, routing::get, Router};
 //! use std::sync::Arc;
 //!
 //! struct AppState {
@@ -344,13 +333,12 @@
 //!
 //! ```rust,no_run
 //! use axum::{
-//!     Json,
 //!     extract::{Extension, Path},
 //!     routing::{get, post},
-//!     Router,
+//!     Json, Router,
 //! };
-//! use std::sync::Arc;
 //! use serde::Deserialize;
+//! use std::sync::Arc;
 //!
 //! struct AppState {
 //!     // ...

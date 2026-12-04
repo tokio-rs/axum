@@ -6,11 +6,7 @@ use http::{header::LOCATION, HeaderValue, StatusCode};
 /// # Example
 ///
 /// ```rust
-/// use axum::{
-///     routing::get,
-///     response::Redirect,
-///     Router,
-/// };
+/// use axum::{response::Redirect, routing::get, Router};
 ///
 /// let app = Router::new()
 ///     .route("/old", get(|| async { Redirect::permanent("/new") }))
@@ -119,8 +115,8 @@ impl IntoResponseParts for Redirect {
     /// `StatusCode` takes precedence:
     ///
     /// ```rust
-    /// use axum::response::Redirect;
     /// use axum::http::StatusCode;
+    /// use axum::response::Redirect;
     ///
     /// // The status will be 307, not 303
     /// let response = (

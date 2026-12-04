@@ -7,11 +7,7 @@ use std::convert::Infallible;
 /// # Example
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::RawQuery,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::RawQuery, routing::get, Router};
 /// use futures_util::StreamExt;
 ///
 /// async fn handler(RawQuery(query): RawQuery) {

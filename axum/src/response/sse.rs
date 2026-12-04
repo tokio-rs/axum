@@ -4,13 +4,13 @@
 //!
 //! ```
 //! use axum::{
-//!     Router,
-//!     routing::get,
 //!     response::sse::{Event, KeepAlive, Sse},
+//!     routing::get,
+//!     Router,
 //! };
-//! use std::{time::Duration, convert::Infallible};
-//! use tokio_stream::StreamExt as _ ;
 //! use futures_util::stream::{self, Stream};
+//! use std::{convert::Infallible, time::Duration};
+//! use tokio_stream::StreamExt as _;
 //!
 //! let app = Router::new().route("/sse", get(sse_handler));
 //!
@@ -35,13 +35,13 @@
 //!
 //! ```
 //! use axum::{
-//!     Router,
-//!     routing::get,
 //!     response::sse::{Event, KeepAlive, Sse},
+//!     routing::get,
+//!     Router,
 //! };
-//! use std::{time::Duration, convert::Infallible};
-//! use tokio_stream::StreamExt as _ ;
 //! use futures_util::stream::{self, Stream};
+//! use std::{convert::Infallible, time::Duration};
+//! use tokio_stream::StreamExt as _;
 //!
 //! let app = Router::new().route("/sse", get(sse_handler));
 //!
