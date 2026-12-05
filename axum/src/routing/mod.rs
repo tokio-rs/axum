@@ -1,6 +1,8 @@
 //! Routing between [`Service`]s and handlers.
 
-use self::{future::RouteFuture, not_found::NotFound, path_router::PathRouter};
+use self::{
+    future::RouteFuture, nested::RootNestBehavior, not_found::NotFound, path_router::PathRouter,
+};
 #[cfg(feature = "tokio")]
 use crate::extract::connect_info::IntoMakeServiceWithConnectInfo;
 #[cfg(feature = "matched-path")]
@@ -31,16 +33,18 @@ pub mod method_routing;
 
 mod into_make_service;
 mod method_filter;
+mod nested;
 mod not_found;
 pub(crate) mod path_router;
 mod route;
 mod strip_prefix;
-pub(crate) mod url_params;
-
 #[cfg(test)]
 mod tests;
+pub(crate) mod url_params;
 
-pub use self::{into_make_service::IntoMakeService, method_filter::MethodFilter, route::Route};
+pub use self::{
+    into_make_service::IntoMakeService, method_filter::MethodFilter, nested::Nested, route::Route,
+};
 
 pub use self::method_routing::{
     any, any_service, connect, connect_service, delete, delete_service, get, get_service, head,
@@ -55,21 +59,6 @@ macro_rules! panic_on_err {
             Err(err) => panic!("{err}"),
         }
     };
-}
-
-const TAKE_ONCE_ROUTE_PANIC_MSG: &str =
-    "TakeOnceRoute called more than once; if this was not triggered by an intentional test, this should never happen. Please file an issue.";
-
-fn take_route_or_internal_error(service: &mut Option<Route>) -> Route {
-    service.take().unwrap_or_else(|| {
-        if cfg!(debug_assertions) {
-            panic!("{TAKE_ONCE_ROUTE_PANIC_MSG}");
-        }
-
-        Route::new(service_fn(|_req: Request| async move {
-            Ok::<_, Infallible>(http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
-        }))
-    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -215,10 +204,12 @@ where
     #[doc = include_str!("../docs/routing/nest.md")]
     #[doc(alias = "scope")] // Some other libs like actix-web use this term
     #[track_caller]
-    pub fn nest(self, path: &str, router: Self) -> Self {
+    pub fn nest(self, path: &str, router: impl Into<Nested<S>>) -> Self {
         if path.is_empty() || path == "/" {
             panic!("Nesting at the root is no longer supported. Use merge instead.");
         }
+
+        let (router, root) = router.into().into_inner();
 
         let RouterInner {
             path_router,
@@ -230,7 +221,15 @@ where
         } = router.into_inner();
 
         tap_inner!(self, mut this => {
-            panic_on_err!(this.path_router.nest(path, path_router));
+            panic_on_err!(
+                this
+                    .path_router
+                    .nest(
+                        path,
+                        path_router,
+                        &root,
+                    )
+            );
         })
     }
 
@@ -249,6 +248,91 @@ where
         tap_inner!(self, mut this => {
             panic_on_err!(this.path_router.nest_service(path, service));
         })
+    }
+
+    /// Add a special root route to the router.
+    ///
+    /// In HTTP, empty path and `/` are considered to be the same, so this distinction matters only
+    /// for nested routes like `/prefix` and `/prefix/`.  Therefore, the returned type is
+    /// [`Nested`], not [`Router`].
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use axum::{
+    ///     routing::{get, post},
+    ///     Router,
+    /// };
+    ///
+    /// let user_routes = Router::new()
+    ///     .route("/{id}", get(|| async {}))
+    ///     .route_root(post(|| async {}));
+    ///
+    /// let app = Router::new()
+    ///     .nest("/users", user_routes);
+    ///
+    /// // Our app now accepts
+    /// // - GET /users/{id}
+    /// // - POST /users
+    /// # let _: Router = app;
+    /// ```
+    pub fn route_root(self, method_router: MethodRouter<S>) -> Nested<S> {
+        Nested::new(
+            self,
+            RootNestBehavior::ExplicitRoot(Endpoint::MethodRouter(method_router)),
+        )
+    }
+
+    /// Like [`route_root`](Self::route_root), but accepts an arbitrary `Service`.
+    pub fn route_root_service<T>(self, service: T) -> Nested<S>
+    where
+        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+        T::Response: IntoResponse,
+        T::Future: Send + 'static,
+    {
+        Nested::new(
+            self,
+            RootNestBehavior::ExplicitRoot(Endpoint::Route(Route::new(service))),
+        )
+    }
+
+    /// Add a special root route identical to the `/` handler.
+    ///
+    /// If the returned [`Nested`] is nested under `/prefix`, both `/prefix` and `/prefix` will be
+    /// handled by the same handler originally routed to `/` in the inner router.
+    ///
+    /// If there is no handler set for `/`, this does nothing and both of the routes will be handled
+    /// by fallbacks.
+    ///
+    /// See [`route_root`](Self::route_root) for details on root routes.
+    pub fn add_slash_handler_to_root_route(self) -> Nested<S> {
+        Nested::new(self, RootNestBehavior::RootAndSlash)
+    }
+
+    /// Move the `/` into the root route.
+    ///
+    /// If the returned [`Nested`] is nested under `/prefix`, `/prefix` will be handled by the
+    /// handler originally routed to `/` in the inner router. and `/prefix/` will be handled by the
+    /// nested router fallback.
+    ///
+    /// If there is no handler set for `/`, this does nothing and both of the routes will be handled
+    /// by fallbacks.
+    ///
+    /// See [`route_root`](Self::route_root) for details on root routes.
+    pub fn without_slash_route(self) -> Nested<S> {
+        Nested::new(self, RootNestBehavior::RootOnly)
+    }
+
+    /// Prepare the router to be nested.
+    ///
+    /// After nesting at `/prefix`, the `/` handler will be available at `/prefix/` and the route
+    /// `/prefix` will be handled by a fallback.
+    ///
+    /// See [`without_slash_route`](Self::without_slash_route) and
+    /// [`add_slash_handler_to_root_route`](Self::add_slash_handler_to_root_route) for
+    /// alternatives.
+    pub fn without_root_route(self) -> Nested<S> {
+        Nested::new(self, RootNestBehavior::SlashOnly)
     }
 
     #[doc = include_str!("../docs/routing/merge.md")]
@@ -387,26 +471,18 @@ where
     }
 
     fn fallback_endpoint(self, endpoint: Endpoint<S>) -> Self {
-        // TODO make this better.
-        // We need the returned `Service` to be `Clone` and the function inside `service_fn` to be
-        // `FnMut` so instead of just using the owned service, we do this trick with `Option`. We
-        // know this will be called just once so it's fine. We're doing that so that we avoid one
-        // clone inside `oneshot_inner` so that the `Router` and subsequently the `State` is not
-        // cloned too much.
         tap_inner!(self, mut this => {
             _ = this.path_router.route_endpoint(
                 "/",
                 endpoint.clone().layer(
                     layer_fn(
-                        |service: Route| {
-                            let mut service = Some(service);
+                        |route: Route| {
                             service_fn(
                                 #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
                                 move |mut request: Request| {
                                     #[cfg(feature = "matched-path")]
                                     request.extensions_mut().remove::<MatchedPath>();
-                                    let route = take_route_or_internal_error(&mut service);
-                                    route.oneshot_inner_owned(request)
+                                    route.oneshot_inner(request)
                                 }
                             )
                         }
@@ -418,15 +494,13 @@ where
                 FALLBACK_PARAM_PATH,
                 endpoint.layer(
                     layer_fn(
-                        |service: Route| {
-                            let mut service = Some(service);
+                        |route: Route| {
                             service_fn(
                                 #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
                                 move |mut request: Request| {
                                     #[cfg(feature = "matched-path")]
                                     request.extensions_mut().remove::<MatchedPath>();
-                                    let route = take_route_or_internal_error(&mut service);
-                                    route.oneshot_inner_owned(request)
+                                    route.oneshot_inner(request)
                                 }
                             )
                         }
@@ -455,10 +529,7 @@ where
             Err((req, state)) => (req, state),
         };
 
-        self.inner
-            .catch_all_fallback
-            .clone()
-            .call_with_state(req, state)
+        self.inner.catch_all_fallback.call_with_state(req, state)
     }
 
     /// Convert the router into a borrowed [`Service`] with a fixed request body type, to aid type
@@ -753,11 +824,11 @@ where
         }
     }
 
-    fn call_with_state(self, req: Request, state: S) -> RouteFuture<E> {
+    fn call_with_state(&self, req: Request, state: S) -> RouteFuture<E> {
         match self {
-            Self::Default(route) | Self::Service(route) => route.oneshot_inner_owned(req),
+            Self::Default(route) | Self::Service(route) => route.oneshot_inner(req),
             Self::BoxedHandler(handler) => {
-                let route = handler.into_route(state);
+                let route = handler.clone().into_route(state);
                 route.oneshot_inner_owned(req)
             }
         }
