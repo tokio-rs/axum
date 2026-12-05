@@ -405,6 +405,48 @@ mod tests {
         assert_eq!(res.status(), StatusCode::OK);
     }
 
+    #[tokio::test]
+    async fn matched_path_in_middleware_with_custom_fallbacks() {
+        use crate::{middleware::map_response, response::Response};
+
+        let api = Router::new()
+            .route("/", get(|| async {}))
+            .route("/users/{id}", get(|| async {}))
+            .fallback_service((|| async { StatusCode::NOT_FOUND }).into_service());
+
+        let site = Router::new()
+            .fallback(|| async { StatusCode::NOT_FOUND })
+            .route("/", get(|| async {}));
+
+        let app = Router::new()
+            .fallback(|| async { StatusCode::NOT_FOUND })
+            .merge(Router::new().nest("/api", api))
+            .nest("/site", site)
+            .layer(map_response(
+                |path: Option<MatchedPath>, _: Response| async move {
+                    path.map(|path| path.as_str().to_owned())
+                        .unwrap_or_else(|| "<unmatched>".to_owned())
+                },
+            ));
+        let client = TestClient::new(app);
+
+        for (uri, expected) in [
+            ("/missing", "<unmatched>"),
+            ("/", "<unmatched>"),
+            ("/api/missing", "<unmatched>"),
+            ("/api", "/api"),
+            ("/api/users/42", "/api/users/{id}"),
+            ("/site", "/site"),
+        ] {
+            assert_eq!(client.get(uri).await.text().await, expected, "{uri}");
+        }
+        // A method mismatch still matches the application's path.
+        assert_eq!(
+            client.post("/api/users/42").await.text().await,
+            "/api/users/{id}"
+        );
+    }
+
     #[crate::test]
     async fn matching_colon() {
         let app = Router::new().route(
