@@ -84,7 +84,7 @@ ws = [
     "tokio",
     "dep:tokio-tungstenite",
     "dep:sha1",
-    "dep:base64",
+    "dep:base64ct",
 ]
 
 __private_docs = [
@@ -129,7 +129,7 @@ tower-service = "0.3"
 
 # optional dependencies
 axum-macros = { path = "../axum-macros", version = "0.5.1", optional = true }
-base64 = { version = "0.23", default-features = false, features = ["std"], optional = true }
+base64ct = { version = "1.8", features = ["alloc"], optional = true }
 form_urlencoded = { version = "1.1.0", optional = true }
 futures-sink = { version = "0.3", optional = true }
 hyper = { version = "1.4.0", optional = true }
