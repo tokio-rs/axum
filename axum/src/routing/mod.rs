@@ -420,11 +420,10 @@ where
         H: Handler<T, S>,
         T: 'static,
     {
-        tap_inner!(self, mut this => {
-            this.catch_all_fallback =
-                Fallback::BoxedHandler(BoxedIntoRoute::from_handler(handler.clone()));
-        })
-        .fallback_endpoint(Endpoint::MethodRouter(any(handler)))
+        let fallback =
+            Fallback::BoxedHandler(BoxedIntoRoute::from_handler(handler), FallbackKind::Router);
+        let endpoint = Endpoint::MethodRouter(MethodRouter::any_with_fallback(fallback.clone()));
+        self.fallback_endpoint(fallback, endpoint)
     }
 
     /// Add a fallback [`Service`] to the router.
@@ -437,10 +436,10 @@ where
         T::Future: Send + 'static,
     {
         let route = Route::new(service);
-        tap_inner!(self, mut this => {
-            this.catch_all_fallback = Fallback::Service(route.clone());
-        })
-        .fallback_endpoint(Endpoint::Route(route))
+        self.fallback_endpoint(
+            Fallback::Service(route.clone(), FallbackKind::Router),
+            Endpoint::FallbackService(route),
+        )
     }
 
     #[doc = include_str!("../docs/routing/method_not_allowed_fallback.md")]
@@ -470,44 +469,15 @@ where
         })
     }
 
-    fn fallback_endpoint(self, endpoint: Endpoint<S>) -> Self {
+    fn fallback_endpoint(self, fallback: Fallback<S>, endpoint: Endpoint<S>) -> Self {
         tap_inner!(self, mut this => {
-            _ = this.path_router.route_endpoint(
-                "/",
-                endpoint.clone().layer(
-                    layer_fn(
-                        |route: Route| {
-                            service_fn(
-                                #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
-                                move |mut request: Request| {
-                                    #[cfg(feature = "matched-path")]
-                                    request.extensions_mut().remove::<MatchedPath>();
-                                    route.oneshot_inner(request)
-                                }
-                            )
-                        }
-                    )
-                )
-            );
-
-            _ = this.path_router.route_endpoint(
-                FALLBACK_PARAM_PATH,
-                endpoint.layer(
-                    layer_fn(
-                        |route: Route| {
-                            service_fn(
-                                #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
-                                move |mut request: Request| {
-                                    #[cfg(feature = "matched-path")]
-                                    request.extensions_mut().remove::<MatchedPath>();
-                                    route.oneshot_inner(request)
-                                }
-                            )
-                        }
-                    )
-                )
-            );
-
+            // Preserve response finalization before user middleware processes the response.
+            let endpoint = endpoint.layer(layer_fn(|route: Route| {
+                service_fn(move |request| route.oneshot_inner(request))
+            }));
+            _ = this.path_router.route_endpoint("/", endpoint.clone());
+            _ = this.path_router.route_endpoint(FALLBACK_PARAM_PATH, endpoint);
+            this.catch_all_fallback = fallback;
             this.default_fallback = false;
         })
     }
@@ -783,10 +753,29 @@ where
     }
 }
 
+#[derive(Clone, Copy)]
+enum FallbackKind {
+    Method,
+    Router,
+}
+
+impl FallbackKind {
+    fn prepare_request(
+        self,
+        #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))] mut req: Request,
+    ) -> Request {
+        #[cfg(feature = "matched-path")]
+        if matches!(self, Self::Router) {
+            req.extensions_mut().remove::<MatchedPath>();
+        }
+        req
+    }
+}
+
 enum Fallback<S, E = Infallible> {
     Default(Route<E>),
-    Service(Route<E>),
-    BoxedHandler(BoxedIntoRoute<S, E>),
+    Service(Route<E>, FallbackKind),
+    BoxedHandler(BoxedIntoRoute<S, E>, FallbackKind),
 }
 
 impl<S, E> Fallback<S, E>
@@ -811,25 +800,26 @@ where
     {
         match self {
             Self::Default(route) => Fallback::Default(f(route)),
-            Self::Service(route) => Fallback::Service(f(route)),
-            Self::BoxedHandler(handler) => Fallback::BoxedHandler(handler.map(f)),
+            Self::Service(route, kind) => Fallback::Service(f(route), kind),
+            Self::BoxedHandler(handler, kind) => Fallback::BoxedHandler(handler.map(f), kind),
         }
     }
 
     fn with_state<S2>(self, state: S) -> Fallback<S2, E> {
         match self {
             Self::Default(route) => Fallback::Default(route),
-            Self::Service(route) => Fallback::Service(route),
-            Self::BoxedHandler(handler) => Fallback::Service(handler.into_route(state)),
+            Self::Service(route, kind) => Fallback::Service(route, kind),
+            Self::BoxedHandler(handler, kind) => Fallback::Service(handler.into_route(state), kind),
         }
     }
 
     fn call_with_state(&self, req: Request, state: S) -> RouteFuture<E> {
         match self {
-            Self::Default(route) | Self::Service(route) => route.oneshot_inner(req),
-            Self::BoxedHandler(handler) => {
+            Self::Default(route) => route.oneshot_inner(req),
+            Self::Service(route, kind) => route.oneshot_inner(kind.prepare_request(req)),
+            Self::BoxedHandler(handler, kind) => {
                 let route = handler.clone().into_route(state);
-                route.oneshot_inner_owned(req)
+                route.oneshot_inner_owned(kind.prepare_request(req))
             }
         }
     }
@@ -843,8 +833,8 @@ impl<S, E> Clone for Fallback<S, E> {
     fn clone(&self) -> Self {
         match self {
             Self::Default(inner) => Self::Default(inner.clone()),
-            Self::Service(inner) => Self::Service(inner.clone()),
-            Self::BoxedHandler(inner) => Self::BoxedHandler(inner.clone()),
+            Self::Service(inner, kind) => Self::Service(inner.clone(), *kind),
+            Self::BoxedHandler(inner, kind) => Self::BoxedHandler(inner.clone(), *kind),
         }
     }
 }
@@ -853,8 +843,8 @@ impl<S, E> fmt::Debug for Fallback<S, E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Default(inner) => f.debug_tuple("Default").field(inner).finish(),
-            Self::Service(inner) => f.debug_tuple("Service").field(inner).finish(),
-            Self::BoxedHandler(_) => f.debug_tuple("BoxedHandler").finish(),
+            Self::Service(inner, _) => f.debug_tuple("Service").field(inner).finish(),
+            Self::BoxedHandler(..) => f.debug_tuple("BoxedHandler").finish(),
         }
     }
 }
@@ -863,12 +853,23 @@ impl<S, E> fmt::Debug for Fallback<S, E> {
 enum Endpoint<S> {
     MethodRouter(MethodRouter<S>),
     Route(Route),
+    FallbackService(Route),
 }
 
 impl<S> Endpoint<S>
 where
     S: Clone + Send + Sync + 'static,
 {
+    fn call_with_state(&self, req: Request, state: S) -> RouteFuture<Infallible> {
+        match self {
+            Self::MethodRouter(router) => router.call_with_state(req, state),
+            Self::Route(route) => route.call_ref(req),
+            Self::FallbackService(route) => {
+                route.call_ref(FallbackKind::Router.prepare_request(req))
+            }
+        }
+    }
+
     fn layer<L>(self, layer: L) -> Self
     where
         L: Layer<Route> + Clone + Send + Sync + 'static,
@@ -880,6 +881,7 @@ where
         match self {
             Self::MethodRouter(method_router) => Self::MethodRouter(method_router.layer(layer)),
             Self::Route(route) => Self::Route(route.layer(layer)),
+            Self::FallbackService(route) => Self::FallbackService(route.layer(layer)),
         }
     }
 }
@@ -889,6 +891,7 @@ impl<S> Clone for Endpoint<S> {
         match self {
             Self::MethodRouter(inner) => Self::MethodRouter(inner.clone()),
             Self::Route(inner) => Self::Route(inner.clone()),
+            Self::FallbackService(inner) => Self::FallbackService(inner.clone()),
         }
     }
 }
@@ -900,6 +903,7 @@ impl<S> fmt::Debug for Endpoint<S> {
                 f.debug_tuple("MethodRouter").field(method_router).finish()
             }
             Self::Route(route) => f.debug_tuple("Route").field(route).finish(),
+            Self::FallbackService(route) => f.debug_tuple("FallbackService").field(route).finish(),
         }
     }
 }

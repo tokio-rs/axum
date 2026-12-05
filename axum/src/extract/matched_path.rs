@@ -405,6 +405,58 @@ mod tests {
         assert_eq!(res.status(), StatusCode::OK);
     }
 
+    #[tokio::test]
+    async fn matched_path_in_middleware_with_custom_fallbacks() {
+        use crate::{middleware::map_response, response::Response};
+
+        async fn fallback(path: Option<MatchedPath>) -> (StatusCode, &'static str) {
+            assert!(path.is_none());
+            (StatusCode::NOT_FOUND, "custom fallback")
+        }
+
+        let api = Router::new()
+            .route("/", get(|| async {}))
+            .route("/users/{id}", get(|| async {}))
+            .fallback_service(fallback.into_service());
+
+        let site = Router::new()
+            .fallback(fallback)
+            .route("/", get(|| async {}));
+
+        let app = Router::new()
+            .fallback(fallback)
+            .merge(Router::new().nest("/api", api))
+            .nest("/site", site)
+            .layer(map_response(
+                |path: Option<MatchedPath>, mut res: Response| async move {
+                    let path = path.as_ref().map_or("<unmatched>", MatchedPath::as_str);
+                    res.headers_mut()
+                        .insert("x-middleware-path", path.parse().unwrap());
+                    res
+                },
+            ));
+        let client = TestClient::new(app);
+
+        for uri in ["/missing", "/", "/api/missing"] {
+            let res = client.get(uri).await;
+            assert_eq!(res.status(), StatusCode::NOT_FOUND, "{uri}");
+            assert_eq!(res.headers()["x-middleware-path"], "<unmatched>", "{uri}");
+            assert_eq!(res.text().await, "custom fallback", "{uri}");
+        }
+        for (uri, expected) in [
+            ("/api", "/api"),
+            ("/api/users/42", "/api/users/{id}"),
+            ("/site", "/site"),
+        ] {
+            let res = client.get(uri).await;
+            assert_eq!(res.status(), StatusCode::OK, "{uri}");
+            assert_eq!(res.headers()["x-middleware-path"], expected, "{uri}");
+        }
+        let res = client.post("/api/users/42").await;
+        assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(res.headers()["x-middleware-path"], "/api/users/{id}");
+    }
+
     #[crate::test]
     async fn matching_colon() {
         let app = Router::new().route(
