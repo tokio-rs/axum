@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning].
 - **changed:** `FileStream` reads files in 64 KiB chunks instead of 4 KiB ([#3973])
 - **added:** Add `FileStream::from_path_with_chunk_size` and
   `FileStream::try_range_response_with_chunk_size` ([#3973])
+- **changed:** `PrivateCookieJar` and `SignedCookieJar` no longer re-seal
+  every incoming cookie in `from_headers` ([#3974])
 - **changed:** Speed up the boundary collision check in `MultipartForm` ([#3975])
 
 [#3968]: https://github.com/tokio-rs/axum/pull/3968
@@ -48,6 +50,7 @@ and this project adheres to [Semantic Versioning].
 [#3801]: https://github.com/tokio-rs/axum/pull/3801
 [#3776]: https://github.com/tokio-rs/axum/pull/3776
 [#3973]: https://github.com/tokio-rs/axum/pull/3973
+[#3974]: https://github.com/tokio-rs/axum/pull/3974
 [#3975]: https://github.com/tokio-rs/axum/pull/3975
 [#3978]: https://github.com/tokio-rs/axum/pull/3978
 [#3991]: https://github.com/tokio-rs/axum/pull/3991
