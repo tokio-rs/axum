@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 # Unreleased
 
+- **fixed:** `Path` and `InnerPath` return an error instead of panicking when a
+  key-value pair contains an unsupported tuple or array value.
 - **breaking:** `tower-log` is no longer a default feature. Enable it explicitly to keep
   `tower`'s `log` feature turned on ([#3928])
 - **breaking:** Router fallbacks are now properly merged for nested routers ([#3158])
@@ -46,10 +48,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which saves a clone and a layer of boxing on every request to them ([#3909])
 - **changed:** Update `Router::route_service` docs for `axum::body::Body` instead of
   the removed `BoxBody` type ([#3890])
+- **changed:** Reduced lock contention in `axum::serve` when many connections stream
+  responses ([#3937])
 - **fixed:** Successful responses to `CONNECT` no longer keep `content-length` or
   `transfer-encoding` headers after their body is removed ([#3907])
 - **fixed:** Multipart now returns `413 Payload Too Large` when the request body has
   been limited more than once ([#3897])
+- **changed:** Requests to routes wrapped by `Router::layer` no longer clone every
+  inner layer, so their cost no longer grows superlinearly with layer depth ([#3915])
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
@@ -70,11 +76,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3801]: https://github.com/tokio-rs/axum/pull/3801
 [#3867]: https://github.com/tokio-rs/axum/pull/3867
 [#3890]: https://github.com/tokio-rs/axum/pull/3890
+[#3937]: https://github.com/tokio-rs/axum/pull/3937
 [#3779]: https://github.com/tokio-rs/axum/pull/3779
 [#3928]: https://github.com/tokio-rs/axum/pull/3928
 [#3907]: https://github.com/tokio-rs/axum/pull/3907
 [#3433]: https://github.com/tokio-rs/axum/issues/3433
 [#3897]: https://github.com/tokio-rs/axum/pull/3897
+[#3915]: https://github.com/tokio-rs/axum/pull/3915
 
 # 0.8.9
 
