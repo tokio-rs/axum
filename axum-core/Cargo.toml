@@ -21,17 +21,11 @@ allowed_external_types = [
     "http_body::*",
 ]
 
-[package.metadata.cargo-machete]
-ignored = ["tower-http"] # See __private_docs feature
-
 [package.metadata.docs.rs]
 all-features = true
 
 [features]
 tracing = ["dep:tracing"]
-
-# Required for intra-doc links to resolve correctly
-__private_docs = ["dep:tower-http"]
 
 [dependencies]
 bytes = "1.2"
@@ -46,7 +40,6 @@ tower-layer = "0.3"
 tower-service = "0.3"
 
 # optional dependencies
-tower-http = { version = "0.6.0", optional = true, features = ["limit"] }
 tracing = { version = "0.1.37", default-features = false, optional = true }
 
 [dev-dependencies]

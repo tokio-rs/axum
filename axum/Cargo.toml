@@ -87,9 +87,6 @@ ws = [
 ]
 
 __private_docs = [
-    # We re-export some docs from axum-core via #[doc(inline)],
-    # but they need the same sort of treatment as below to be complete
-    "axum-core/__private_docs",
     # Enables upstream things linked to in docs
     "tower/full",
     "dep:serde",

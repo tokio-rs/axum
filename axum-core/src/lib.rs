@@ -11,11 +11,6 @@
 #![cfg_attr(test, allow(clippy::float_cmp))]
 #![cfg_attr(not(test), warn(clippy::print_stdout, clippy::dbg_macro))]
 
-// `tower-http` is only referenced from intra-doc links. Reference it here so Cargo
-// knows the optional dependency (enabled by `__private_docs`) is actually used.
-#[cfg(feature = "__private_docs")]
-use tower_http as _;
-
 #[macro_use]
 pub(crate) mod macros;
 #[doc(hidden)] // macro helpers
