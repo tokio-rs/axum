@@ -56,6 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   been limited more than once ([#3897])
 - **changed:** Requests to routes wrapped by `Router::layer` no longer clone every
   inner layer, so their cost no longer grows superlinearly with layer depth ([#3915])
+- **changed:** Calling a route no longer boxes a clone of its service, which saves an
+  allocation per `Router::layer` on every request ([#4033])
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
@@ -83,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3433]: https://github.com/tokio-rs/axum/issues/3433
 [#3897]: https://github.com/tokio-rs/axum/pull/3897
 [#3915]: https://github.com/tokio-rs/axum/pull/3915
+[#4033]: https://github.com/tokio-rs/axum/pull/4033
 
 # 0.8.9
 

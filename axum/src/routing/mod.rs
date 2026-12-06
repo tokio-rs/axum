@@ -829,7 +829,7 @@ where
             Self::Default(route) | Self::Service(route) => route.oneshot_inner(req),
             Self::BoxedHandler(handler) => {
                 let route = handler.clone().into_route(state);
-                route.oneshot_inner_owned(req)
+                route.oneshot_inner(req)
             }
         }
     }
