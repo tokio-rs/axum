@@ -194,6 +194,7 @@ pub trait Handler<T, S>: Clone + Send + Sync + Sized + 'static {
         Layered {
             layer,
             handler: self,
+            svc: None,
             _marker: PhantomData,
         }
     }
@@ -283,15 +284,20 @@ where
 /// A [`Service`] created from a [`Handler`] by applying a Tower middleware.
 ///
 /// Created with [`Handler::layer`]. See that method for more details.
-pub struct Layered<L, H, T, S> {
+pub struct Layered<L, H, T, S>
+where
+    L: Layer<HandlerService<H, T, S>>,
+{
     layer: L,
     handler: H,
+    // Built in `with_state`, so the layer isn't applied again for every request.
+    svc: Option<L::Service>,
     _marker: PhantomData<fn() -> (T, S)>,
 }
 
 impl<L, H, T, S> fmt::Debug for Layered<L, H, T, S>
 where
-    L: fmt::Debug,
+    L: Layer<HandlerService<H, T, S>> + fmt::Debug,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Layered")
@@ -302,13 +308,15 @@ where
 
 impl<L, H, T, S> Clone for Layered<L, H, T, S>
 where
-    L: Clone,
+    L: Layer<HandlerService<H, T, S>> + Clone,
+    L::Service: Clone,
     H: Clone,
 {
     fn clone(&self) -> Self {
         Self {
             layer: self.layer.clone(),
             handler: self.handler.clone(),
+            svc: self.svc.clone(),
             _marker: PhantomData,
         }
     }
@@ -319,19 +327,21 @@ impl<H, S, T, L> Handler<T, S> for Layered<L, H, T, S>
 where
     L: Layer<HandlerService<H, T, S>> + Clone + Send + Sync + 'static,
     H: Handler<T, S>,
-    L::Service: Service<Request, Error = Infallible> + Clone + Send + 'static,
+    L::Service: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
     <L::Service as Service<Request>>::Response: IntoResponse,
     <L::Service as Service<Request>>::Future: Send,
     T: 'static,
-    S: 'static,
+    S: Clone + 'static,
 {
     type Future = future::LayeredFuture<L::Service>;
 
     fn call(self, req: Request, state: S) -> Self::Future {
         use futures_util::future::{FutureExt, Map};
 
-        let svc = self.handler.with_state(state);
-        let svc = self.layer.layer(svc);
+        let svc = match self.svc {
+            Some(svc) => svc,
+            None => self.layer.layer(self.handler.with_state(state)),
+        };
 
         let future: Map<
             _,
@@ -347,6 +357,12 @@ where
         });
 
         future::LayeredFuture::new(future)
+    }
+
+    fn with_state(mut self, state: S) -> HandlerService<Self, T, S> {
+        let svc = self.handler.clone().with_state(state.clone());
+        self.svc = Some(self.layer.layer(svc));
+        HandlerService::new(self, state)
     }
 }
 
@@ -404,7 +420,13 @@ mod tests {
     use crate::{extract::State, test_helpers::*};
     use axum_core::body::Body;
     use http::StatusCode;
-    use std::time::Duration;
+    use std::{
+        sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        },
+        time::Duration,
+    };
     use tower_http::{
         limit::RequestBodyLimitLayer, map_request_body::MapRequestBodyLayer,
         map_response_body::MapResponseBodyLayer, timeout::TimeoutLayer,
@@ -444,5 +466,31 @@ mod tests {
         let client = TestClient::new(svc);
         let res = client.get("/").await;
         assert_eq!(res.text().await, "foo");
+    }
+
+    #[crate::test]
+    async fn layer_is_applied_once() {
+        #[derive(Clone)]
+        struct CountLayer(Arc<AtomicUsize>);
+
+        impl<S> Layer<S> for CountLayer {
+            type Service = S;
+
+            fn layer(&self, inner: S) -> S {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                inner
+            }
+        }
+
+        let count = Arc::new(AtomicUsize::new(0));
+        let svc = (|| async {})
+            .layer(CountLayer(count.clone()))
+            .into_service();
+
+        let client = TestClient::new(svc);
+        client.get("/").await;
+        client.get("/").await;
+
+        assert_eq!(count.load(Ordering::SeqCst), 1);
     }
 }
