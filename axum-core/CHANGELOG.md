@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   allowing `IntoResponseParts` implementations to set the response status ([#3721])
 - **added:** `Body::unknown` to model a body of unknown size, which can be
   helpful handling `HEAD` requests. ([#3742])
+- **added:** `Body::downcast` to take back the body a `Body` was created from,
+  if it is of a given type
 - **changed:** `impl IntoResponse for ()` (which gets called by
   `impl IntoResponse for HeaderMap`, `impl IntoResponse for Extensions` and
   others) now returns a body of unknown size.
