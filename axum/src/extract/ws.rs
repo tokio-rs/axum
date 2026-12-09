@@ -316,7 +316,8 @@ impl<F> WebSocketUpgrade<F> {
     /// Return the WebSocket subprotocols requested by the client.
     ///
     /// The subprotocols are returned in the order the client sent them, which
-    /// [RFC 6455] defines as the client's order of preference.
+    /// [RFC 6455] defines as the client's order of preference. Each subprotocol
+    /// is returned only once, at the position where the client first sent it.
     ///
     /// [RFC 6455]: https://datatracker.ietf.org/doc/html/rfc6455#section-4.1
     ///
@@ -557,7 +558,13 @@ where
                 HeaderValue::from_bytes(proto.trim_ascii())
                     .expect("substring of HeaderValue is valid HeaderValue")
             })
-            .collect();
+            .fold(Vec::new(), |mut protocols, proto| {
+                // Keep each protocol once, at the position where the client first sent it.
+                if !protocols.contains(&proto) {
+                    protocols.push(proto);
+                }
+                protocols
+            });
 
         Ok(Self {
             config: Default::default(),
@@ -1270,7 +1277,7 @@ mod tests {
     }
 
     #[crate::test]
-    async fn requested_protocols_keep_client_order() {
+    async fn requested_protocols_keep_client_order_without_duplicates() {
         let app = Router::new().route(
             "/",
             any(|ws: WebSocketUpgrade| {
@@ -1286,7 +1293,9 @@ mod tests {
             }),
         );
 
-        let res = crate::test_helpers::TestClient::new(app)
+        let client = crate::test_helpers::TestClient::new(app);
+
+        let res = client
             .get("/")
             .header("connection", "upgrade")
             .header("upgrade", "websocket")
@@ -1298,6 +1307,19 @@ mod tests {
 
         assert_eq!(res.status(), StatusCode::SWITCHING_PROTOCOLS);
         assert_eq!(res.headers()["x-requested-protocols"], "wamp,soap,chat");
+
+        let res = client
+            .get("/")
+            .header("connection", "upgrade")
+            .header("upgrade", "websocket")
+            .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("sec-websocket-version", "13")
+            .header("sec-websocket-protocol", "b, chat, , chat")
+            .header("sec-websocket-protocol", "a, b,")
+            .await;
+
+        assert_eq!(res.status(), StatusCode::SWITCHING_PROTOCOLS);
+        assert_eq!(res.headers()["x-requested-protocols"], "b,chat,,a");
     }
 
     fn echo_app() -> Router {
