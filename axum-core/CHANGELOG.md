@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **added:** `Body::unknown` to model a body of unknown size, which can be
   helpful handling `HEAD` requests. ([#3742])
 - **added:** `Body::downcast` to take back the body a `Body` was created from,
-  if it is of a given type
+  if it is of a given type ([#4043])
 - **changed:** `impl IntoResponse for ()` (which gets called by
   `impl IntoResponse for HeaderMap`, `impl IntoResponse for Extensions` and
   others) now returns a body of unknown size.
@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3811]: https://github.com/tokio-rs/axum/pull/3811
 [#3925]: https://github.com/tokio-rs/axum/pull/3925
 [#3934]: https://github.com/tokio-rs/axum/pull/3934
+[#4043]: https://github.com/tokio-rs/axum/pull/4043
 
 # 0.5.6
 
