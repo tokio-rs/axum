@@ -49,13 +49,12 @@ pub(super) fn insert_url_params(extensions: &mut Extensions, params: &Params<'_,
         .filter(|(key, _)| !key.starts_with(super::FALLBACK_PARAM))
     {
         let key: Arc<str> = Arc::from(key);
-        let value = match PercentDecodedStr::new(value) {
-            Some(value) => value,
-            None => {
-                invalid_utf8.push((params_start + new_params.len(), Arc::clone(&key)));
-                // Keep capture offsets aligned; `all` and `inner` never expose this placeholder.
-                PercentDecodedStr::new("").expect("empty string is valid UTF-8")
-            }
+        let value = if let Some(value) = PercentDecodedStr::new(value) {
+            value
+        } else {
+            invalid_utf8.push((params_start + new_params.len(), Arc::clone(&key)));
+            // Keep capture offsets aligned; `all` and `inner` never expose this placeholder.
+            PercentDecodedStr::new("").expect("empty string is valid UTF-8")
         };
         new_params.push((key, value));
     }
