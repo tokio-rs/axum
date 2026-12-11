@@ -130,6 +130,7 @@ async fn nested_url_extractor() {
         Router::new().nest(
             "/bar",
             Router::new()
+                .route("/", get(|uri: Uri| async move { uri.to_string() }))
                 .route("/baz", get(|uri: Uri| async move { uri.to_string() }))
                 .route(
                     "/qux",
@@ -147,6 +148,13 @@ async fn nested_url_extractor() {
     let res = client.get("/foo/bar/qux").await;
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(res.text().await, "/qux");
+    let res = client.get("/foo/bar/baz?x=1&y=2").await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.text().await, "/baz?x=1&y=2");
+
+    let res = client.get("/foo/bar?x=1").await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.text().await, "/?x=1");
 }
 
 #[crate::test]
