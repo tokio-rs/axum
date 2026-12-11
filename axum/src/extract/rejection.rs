@@ -170,6 +170,15 @@ composite_rejection! {
     }
 }
 
+impl From<InnerPathRejection> for PathRejection {
+    fn from(rejection: InnerPathRejection) -> Self {
+        match rejection {
+            InnerPathRejection::FailedToDeserializePathParams(err) => err.into(),
+            InnerPathRejection::MissingPathParams(err) => err.into(),
+        }
+    }
+}
+
 composite_rejection! {
     /// Rejection used for [`RawPathParams`](super::RawPathParams).
     ///
