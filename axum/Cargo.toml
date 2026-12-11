@@ -5,7 +5,6 @@ categories = ["asynchronous", "network-programming", "web-programming::http-serv
 description = "HTTP routing and request handling library that focuses on ergonomics and modularity"
 edition = "2021"
 rust-version = { workspace = true }
-homepage = "https://github.com/tokio-rs/axum"
 keywords = ["http", "web", "routing"]
 license = "MIT"
 readme = "README.md"
@@ -88,9 +87,6 @@ ws = [
 ]
 
 __private_docs = [
-    # We re-export some docs from axum-core via #[doc(inline)],
-    # but they need the same sort of treatment as below to be complete
-    "axum-core/__private_docs",
     # Enables upstream things linked to in docs
     "tower/full",
     "dep:serde",

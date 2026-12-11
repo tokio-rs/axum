@@ -3,7 +3,6 @@ categories = ["asynchronous", "network-programming", "web-programming"]
 description = "Extra utilities for axum"
 edition = "2021"
 rust-version = { workspace = true }
-homepage = "https://github.com/tokio-rs/axum"
 keywords = ["http", "web", "routing"]
 license = "MIT"
 name = "axum-extra"
@@ -81,7 +80,7 @@ query = [
     "dep:serde_html_form",
     "dep:serde_path_to_error",
 ]
-tracing = ["axum-core/tracing", "axum/tracing", "dep:tracing"]
+tracing = ["axum-core/tracing", "axum?/tracing", "dep:tracing"]
 typed-header = ["dep:headers"]
 typed-routing = [
     "routing",
