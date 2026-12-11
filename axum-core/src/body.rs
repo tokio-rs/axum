@@ -7,20 +7,70 @@ use crate::{BoxError, Error};
 use bytes::Bytes;
 use futures_core::{Stream, TryStream};
 use http_body::{Body as _, Frame};
-use http_body_util::BodyExt;
 use pin_project_lite::pin_project;
+use std::any::Any;
+use std::fmt;
 use std::pin::Pin;
 use std::task::{ready, Context, Poll};
 use sync_wrapper::SyncWrapper;
 
-type BoxBody = http_body_util::combinators::UnsyncBoxBody<Bytes, Error>;
+type BoxBody = Pin<Box<dyn ErasedBody>>;
 
-fn boxed<B>(body: B) -> BoxBody
+/// A body with its type erased and its error converted to [`Error`], which
+/// can still be given back as the type it was made from.
+trait ErasedBody: Send {
+    fn poll_erased(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Error>>>;
+
+    fn size_hint_erased(&self) -> http_body::SizeHint;
+
+    fn is_end_stream_erased(&self) -> bool;
+
+    /// Puts the body in `slot` if that is an `Option<Pin<Box<Self>>>`, and
+    /// gives it back otherwise.
+    fn into_slot(self: Pin<Box<Self>>, slot: &mut dyn Any) -> Option<BoxBody>;
+}
+
+impl fmt::Debug for dyn ErasedBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Body").finish_non_exhaustive()
+    }
+}
+
+impl<B> ErasedBody for B
 where
     B: http_body::Body<Data = Bytes> + Send + 'static,
     B::Error: Into<BoxError>,
 {
-    try_downcast(body).unwrap_or_else(|body| body.map_err(Error::new).boxed_unsync())
+    #[inline]
+    fn poll_erased(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Error>>> {
+        self.poll_frame(cx).map_err(Error::new)
+    }
+
+    #[inline]
+    fn size_hint_erased(&self) -> http_body::SizeHint {
+        self.size_hint()
+    }
+
+    #[inline]
+    fn is_end_stream_erased(&self) -> bool {
+        self.is_end_stream()
+    }
+
+    fn into_slot(self: Pin<Box<Self>>, slot: &mut dyn Any) -> Option<BoxBody> {
+        match slot.downcast_mut::<Option<Pin<Box<Self>>>>() {
+            Some(slot) => {
+                *slot = Some(self);
+                None
+            }
+            None => Some(self),
+        }
+    }
 }
 
 pub(crate) fn try_downcast<T, K>(k: K) -> Result<T, K>
@@ -48,7 +98,44 @@ impl Body {
         B: http_body::Body<Data = Bytes> + Send + 'static,
         B::Error: Into<BoxError>,
     {
-        try_downcast(body).unwrap_or_else(|body| Self(boxed(body)))
+        try_downcast(body).unwrap_or_else(|body| Self(Box::pin(body)))
+    }
+
+    /// Takes back the body this `Body` was created from, if it is of type `B`.
+    ///
+    /// Otherwise the `Body` is returned unchanged.
+    ///
+    /// This lets a server or a handler recognize a body type of its own, for
+    /// instance to take a faster path than polling it for frames.
+    ///
+    /// Only the body given to [`Body::new`] is considered. A body that has been
+    /// wrapped since, by a combinator or by middleware, is a different type
+    /// and is not found. Passing a `Body` to [`Body::new`] does not wrap it.
+    ///
+    /// The body stays pinned, since it may have been polled already. If `B` is
+    /// [`Unpin`], [`Pin::into_inner`] gives the box itself.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use axum_core::body::Body;
+    /// use bytes::Bytes;
+    /// use http_body_util::{BodyExt, Empty, Full};
+    /// use std::pin::Pin;
+    ///
+    /// let body = Body::new(Full::new(Bytes::from("hello")));
+    /// let body = body.downcast::<Empty<Bytes>>().unwrap_err();
+    /// let full: Full<Bytes> = *Pin::into_inner(body.downcast().unwrap());
+    ///
+    /// let wrapped = Body::new(Body::new(full).map_frame(|frame| frame));
+    /// assert!(wrapped.downcast::<Full<Bytes>>().is_err());
+    /// ```
+    pub fn downcast<B: 'static>(self) -> Result<Pin<Box<B>>, Self> {
+        let mut slot: Option<Pin<Box<B>>> = None;
+        match self.0.into_slot(&mut slot) {
+            None => Ok(slot.expect("the body went into the slot")),
+            Some(body) => Err(Self(body)),
+        }
     }
 
     /// Create an empty body.
@@ -146,17 +233,17 @@ impl http_body::Body for Body {
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
-        Pin::new(&mut self.0).poll_frame(cx)
+        self.0.as_mut().poll_erased(cx)
     }
 
     #[inline]
     fn size_hint(&self) -> http_body::SizeHint {
-        self.0.size_hint()
+        self.0.size_hint_erased()
     }
 
     #[inline]
     fn is_end_stream(&self) -> bool {
-        self.0.is_end_stream()
+        self.0.is_end_stream_erased()
     }
 }
 
@@ -240,9 +327,120 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::marker::PhantomPinned;
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+
+    use bytes::Bytes;
     use futures_core::Stream;
+    use http_body::Frame;
+    use http_body_util::{BodyExt, Empty, Full};
+    use pin_project_lite::pin_project;
 
     use crate::body::{try_downcast, Body};
+
+    pin_project! {
+        /// Yields one frame, then an error. Checks that it is never moved
+        /// once polled, which `Body` must guarantee since it is `!Unpin`.
+        struct Pinned {
+            address: Option<usize>,
+            polls: usize,
+            #[pin]
+            _pinned: PhantomPinned,
+        }
+    }
+
+    impl Pinned {
+        fn new() -> Self {
+            Self {
+                address: None,
+                polls: 0,
+                _pinned: PhantomPinned,
+            }
+        }
+    }
+
+    impl http_body::Body for Pinned {
+        type Data = Bytes;
+        type Error = std::io::Error;
+
+        fn poll_frame(
+            self: Pin<&mut Self>,
+            _cx: &mut Context<'_>,
+        ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+            let address = std::ptr::from_ref(&*self) as usize;
+            let this = self.project();
+            assert_eq!(*this.address.get_or_insert(address), address);
+            *this.polls += 1;
+            Poll::Ready(match *this.polls {
+                1 => Some(Ok(Frame::data(Bytes::from_static(b"data")))),
+                2 => Some(Err(std::io::Error::other("oops"))),
+                _ => None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn downcast() {
+        let body = Body::new(Full::new(Bytes::from("hello")));
+        let mut full: Full<Bytes> = *Pin::into_inner(body.downcast().unwrap());
+        let frame = full.frame().await.unwrap().unwrap();
+        assert_eq!(frame.into_data().unwrap(), "hello");
+    }
+
+    #[tokio::test]
+    async fn downcast_to_another_type_returns_the_body() {
+        let body = Body::new(Full::new(Bytes::from("hello")));
+        let body = body.downcast::<Empty<Bytes>>().unwrap_err();
+        let mut body = body.downcast::<Body>().unwrap_err();
+        let frame = body.frame().await.unwrap().unwrap();
+        assert_eq!(frame.into_data().unwrap(), "hello");
+        assert!(body.frame().await.is_none());
+    }
+
+    #[test]
+    fn downcast_does_not_look_through_wrappers() {
+        let body = Body::new(Full::new(Bytes::from("hello")));
+        let wrapped = Body::new(body.map_frame(|frame| frame));
+        assert!(wrapped.downcast::<Full<Bytes>>().is_err());
+    }
+
+    #[test]
+    fn downcast_after_rewrapping_in_body() {
+        let body = Body::new(Body::new(Full::new(Bytes::from("hello"))));
+        assert!(body.downcast::<Full<Bytes>>().is_ok());
+    }
+
+    #[tokio::test]
+    async fn downcast_of_a_polled_body_does_not_move_it() {
+        let mut body = Body::new(Pinned::new());
+        let frame = body.frame().await.unwrap().unwrap();
+        assert_eq!(frame.into_data().unwrap(), "data");
+
+        // Moving the `Body` does not move what it wraps, and neither does
+        // taking it out.
+        let body = Box::new(body);
+        let mut pinned: Pin<Box<Pinned>> = body.downcast().unwrap();
+        assert_eq!(pinned.polls, 1);
+        assert_eq!(pinned.address, Some(std::ptr::from_ref(&*pinned) as usize));
+        let error = pinned.as_mut().frame().await.unwrap().unwrap_err();
+        assert_eq!(error.to_string(), "oops");
+        assert!(pinned.as_mut().frame().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn downcast_of_a_boxed_body_gives_back_the_box() {
+        type Boxed = http_body_util::combinators::UnsyncBoxBody<Bytes, crate::Error>;
+
+        let boxed: Boxed = Full::new(Bytes::from("hello"))
+            .map_err(crate::Error::new)
+            .boxed_unsync();
+        let body = Body::new(boxed);
+        let body = body.downcast::<Full<Bytes>>().unwrap_err();
+        let mut boxed = body.downcast::<Boxed>().unwrap();
+        let frame = boxed.frame().await.unwrap().unwrap();
+        assert_eq!(frame.into_data().unwrap(), "hello");
+    }
 
     #[test]
     fn test_try_downcast() {
