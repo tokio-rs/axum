@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning].
 
 # Unreleased
 
+- **added:** `Attachment::filename` sends non-ASCII filenames using `filename*`
+  with an ASCII `filename` fallback ([#3985])
 - **fixed:** `Multipart` now returns `413 Payload Too Large` when the request body has
   been limited more than once ([#4023])
 - **changed:** `AsyncReadBody` reads in 64 KiB chunks instead of 4 KiB ([#3991])
@@ -50,6 +52,7 @@ and this project adheres to [Semantic Versioning].
 [#3973]: https://github.com/tokio-rs/axum/pull/3973
 [#3975]: https://github.com/tokio-rs/axum/pull/3975
 [#3978]: https://github.com/tokio-rs/axum/pull/3978
+[#3985]: https://github.com/tokio-rs/axum/issues/3985
 [#3991]: https://github.com/tokio-rs/axum/pull/3991
 [#4023]: https://github.com/tokio-rs/axum/pull/4023
 
