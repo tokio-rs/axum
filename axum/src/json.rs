@@ -31,11 +31,7 @@ use serde_core::{de::DeserializeOwned, Serialize};
 /// # Extractor example
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract,
-///     routing::post,
-///     Router,
-/// };
+/// use axum::{extract, routing::post, Router};
 /// use serde::Deserialize;
 ///
 /// #[derive(Deserialize)]
@@ -63,12 +59,7 @@ use serde_core::{de::DeserializeOwned, Serialize};
 /// # Response example
 ///
 /// ```
-/// use axum::{
-///     extract::Path,
-///     routing::get,
-///     Router,
-///     Json,
-/// };
+/// use axum::{extract::Path, routing::get, Json, Router};
 /// use serde::Serialize;
 /// use uuid::Uuid;
 ///

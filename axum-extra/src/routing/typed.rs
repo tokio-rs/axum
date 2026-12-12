@@ -12,12 +12,12 @@ use serde_core::Serialize;
 /// # Example
 ///
 /// ```rust
-/// use serde::Deserialize;
-/// use axum::{Router, extract::Json};
+/// use axum::{extract::Json, Router};
 /// use axum_extra::routing::{
-///     TypedPath,
 ///     RouterExt, // for `Router::typed_*`
+///     TypedPath,
 /// };
+/// use serde::Deserialize;
 ///
 /// // A type safe route with `/users/{id}` as its associated path.
 /// #[derive(TypedPath, Deserialize)]
@@ -71,8 +71,8 @@ use serde_core::Serialize;
 /// While `TypedPath` can be implemented manually, it's _highly_ recommended to derive it:
 ///
 /// ```
-/// use serde::Deserialize;
 /// use axum_extra::routing::TypedPath;
+/// use serde::Deserialize;
 ///
 /// #[derive(TypedPath, Deserialize)]
 /// #[typed_path("/users/{id}")]
@@ -109,8 +109,8 @@ use serde_core::Serialize;
 /// Unit and tuple structs are also supported:
 ///
 /// ```
-/// use serde::Deserialize;
 /// use axum_extra::routing::TypedPath;
+/// use serde::Deserialize;
 ///
 /// #[derive(TypedPath)]
 /// #[typed_path("/users")]
@@ -126,8 +126,8 @@ use serde_core::Serialize;
 /// The generated [`Display`] implementation will automatically percent-encode the arguments:
 ///
 /// ```
-/// use serde::Deserialize;
 /// use axum_extra::routing::TypedPath;
+/// use serde::Deserialize;
 ///
 /// #[derive(TypedPath, Deserialize)]
 /// #[typed_path("/users/{id}")]
@@ -150,12 +150,12 @@ use serde_core::Serialize;
 /// That can be customized using `#[typed_path("...", rejection(YourType))]`:
 ///
 /// ```
-/// use serde::Deserialize;
-/// use axum_extra::routing::TypedPath;
 /// use axum::{
-///     response::{IntoResponse, Response},
 ///     extract::rejection::PathRejection,
+///     response::{IntoResponse, Response},
 /// };
+/// use axum_extra::routing::TypedPath;
+/// use serde::Deserialize;
 ///
 /// #[derive(TypedPath, Deserialize)]
 /// #[typed_path("/users/{id}", rejection(UsersMemberRejection))]
@@ -189,8 +189,8 @@ use serde_core::Serialize;
 /// fields or a tuple struct. For unit structs your rejection type must implement `Default`:
 ///
 /// ```
-/// use axum_extra::routing::TypedPath;
 /// use axum::response::{IntoResponse, Response};
+/// use axum_extra::routing::TypedPath;
 ///
 /// #[derive(TypedPath)]
 /// #[typed_path("/users", rejection(UsersCollectionRejection))]

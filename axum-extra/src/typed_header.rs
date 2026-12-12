@@ -16,12 +16,9 @@ use std::convert::Infallible;
 /// removing all headers with the `HeaderMap` extractor.
 ///
 /// ```rust,no_run
-/// use axum::{
-///     routing::get,
-///     Router,
-/// };
-/// use headers::UserAgent;
+/// use axum::{routing::get, Router};
 /// use axum_extra::TypedHeader;
+/// use headers::UserAgent;
 ///
 /// async fn users_teams_show(
 ///     TypedHeader(user_agent): TypedHeader<UserAgent>,
@@ -36,11 +33,9 @@ use std::convert::Infallible;
 /// # As response
 ///
 /// ```rust
-/// use axum::{
-///     response::IntoResponse,
-/// };
-/// use headers::ContentType;
+/// use axum::response::IntoResponse;
 /// use axum_extra::TypedHeader;
+/// use headers::ContentType;
 ///
 /// async fn handler() -> (TypedHeader<ContentType>, &'static str) {
 ///     (

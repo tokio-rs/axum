@@ -15,11 +15,7 @@ use super::{
 /// # Example
 ///
 /// ```rust,no_run
-/// use axum::{
-///     extract::RawForm,
-///     routing::get,
-///     Router
-/// };
+/// use axum::{extract::RawForm, routing::get, Router};
 ///
 /// async fn handler(RawForm(form): RawForm) {}
 ///

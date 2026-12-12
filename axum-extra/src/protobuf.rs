@@ -60,11 +60,7 @@ use prost::Message;
 /// # Response example
 ///
 /// ```
-/// use axum::{
-///     extract::Path,
-///     routing::get,
-///     Router,
-/// };
+/// use axum::{extract::Path, routing::get, Router};
 /// use axum_extra::protobuf::Protobuf;
 ///
 /// #[derive(prost::Message)]

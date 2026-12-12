@@ -17,9 +17,9 @@ pub trait RequestPartsExt: sealed::Sealed + Sized {
     ///
     /// ```
     /// use axum::{
-    ///     extract::{Query, Path, FromRequestParts},
-    ///     response::{Response, IntoResponse},
+    ///     extract::{FromRequestParts, Path, Query},
     ///     http::request::Parts,
+    ///     response::{IntoResponse, Response},
     ///     RequestPartsExt,
     /// };
     /// use std::collections::HashMap;

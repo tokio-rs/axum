@@ -4,9 +4,9 @@
 //!
 //! ```
 //! use axum::{
-//!     extract::ws::{WebSocketUpgrade, WebSocket},
-//!     routing::any,
+//!     extract::ws::{WebSocket, WebSocketUpgrade},
 //!     response::{IntoResponse, Response},
+//!     routing::any,
 //!     Router,
 //! };
 //!
@@ -38,7 +38,10 @@
 //!
 //! ```
 //! use axum::{
-//!     extract::{ws::{WebSocketUpgrade, WebSocket}, State},
+//!     extract::{
+//!         ws::{WebSocket, WebSocketUpgrade},
+//!         State,
+//!     },
 //!     response::Response,
 //!     routing::any,
 //!     Router,
@@ -115,8 +118,14 @@
 //! operation, so prefer the actor pattern where possible:
 //!
 //! ```rust,no_run
-//! use axum::{Error, extract::ws::{WebSocket, Message}};
-//! use futures_util::{sink::SinkExt, stream::{StreamExt, SplitSink, SplitStream}};
+//! use axum::{
+//!     extract::ws::{Message, WebSocket},
+//!     Error,
+//! };
+//! use futures_util::{
+//!     sink::SinkExt,
+//!     stream::{SplitSink, SplitStream, StreamExt},
+//! };
 //!
 //! async fn handle_socket(mut socket: WebSocket) {
 //!     let (mut sender, mut receiver) = socket.split();
@@ -271,9 +280,9 @@ impl<F> WebSocketUpgrade<F> {
     ///
     /// ```
     /// use axum::{
-    ///     extract::ws::{WebSocketUpgrade, WebSocket},
-    ///     routing::any,
+    ///     extract::ws::{WebSocket, WebSocketUpgrade},
     ///     response::{IntoResponse, Response},
+    ///     routing::any,
     ///     Router,
     /// };
     ///
@@ -361,10 +370,7 @@ impl<F> WebSocketUpgrade<F> {
     /// # Example
     ///
     /// ```
-    /// use axum::{
-    ///     extract::{WebSocketUpgrade},
-    ///     response::Response,
-    /// };
+    /// use axum::{extract::WebSocketUpgrade, response::Response};
     ///
     /// async fn handler(ws: WebSocketUpgrade) -> Response {
     ///     ws.on_failed_upgrade(|error| {

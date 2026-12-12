@@ -71,7 +71,7 @@ pub const fn __private_validate_static_path(path: &'static str) -> &'static str 
 /// This one will compile without problems:
 ///
 /// ```no_run
-/// use axum::routing::{Router, get};
+/// use axum::routing::{get, Router};
 /// use axum_extra::vpath;
 ///
 /// let router = axum::Router::<()>::new()
@@ -262,7 +262,7 @@ pub trait RouterExt<S>: sealed::Sealed {
     /// # Example
     ///
     /// ```
-    /// use axum::{Router, routing::get};
+    /// use axum::{routing::get, Router};
     /// use axum_extra::routing::RouterExt;
     ///
     /// let app = Router::new()

@@ -18,11 +18,7 @@ use super::rejection::NestedPathRejection;
 /// # Example
 ///
 /// ```
-/// use axum::{
-///     Router,
-///     extract::NestedPath,
-///     routing::get,
-/// };
+/// use axum::{extract::NestedPath, routing::get, Router};
 ///
 /// let api = Router::new().route(
 ///     "/users",

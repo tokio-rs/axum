@@ -34,8 +34,8 @@ pub type Response<T = Body> = http::Response<T>;
 ///
 /// ```
 /// use axum::{
-///     response::{IntoResponse, Response},
 ///     http::StatusCode,
+///     response::{IntoResponse, Response},
 /// };
 ///
 /// // two fallible functions with different error types
@@ -86,8 +86,8 @@ pub type Response<T = Body> = http::Response<T>;
 ///
 /// ```
 /// use axum::{
-///     response::{IntoResponse, Response, Result},
 ///     http::StatusCode,
+///     response::{IntoResponse, Response, Result},
 /// };
 ///
 /// // `Result<T>` automatically uses `ErrorResponse` as the error type.

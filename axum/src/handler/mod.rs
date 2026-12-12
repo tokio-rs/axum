@@ -74,12 +74,12 @@ pub use self::service::HandlerService;
 /// [`HandlerWithoutStateExt::into_service`] or [`Handler::with_state`]:
 ///
 /// ```
-/// use tower::Service;
 /// use axum::{
-///     extract::{State, Request},
 ///     body::Body,
-///     handler::{HandlerWithoutStateExt, Handler},
+///     extract::{Request, State},
+///     handler::{Handler, HandlerWithoutStateExt},
 /// };
+/// use tower::Service;
 ///
 /// // this handler doesn't require any state
 /// async fn one() {}
@@ -173,12 +173,8 @@ pub trait Handler<T, S>: Clone + Send + Sync + Sized + 'static {
     /// can be done like so:
     ///
     /// ```rust
-    /// use axum::{
-    ///     routing::get,
-    ///     handler::Handler,
-    ///     Router,
-    /// };
-    /// use tower::limit::{ConcurrencyLimitLayer, ConcurrencyLimit};
+    /// use axum::{handler::Handler, routing::get, Router};
+    /// use tower::limit::{ConcurrencyLimit, ConcurrencyLimitLayer};
     ///
     /// async fn handler() { /* ... */ }
     ///

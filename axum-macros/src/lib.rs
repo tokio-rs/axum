@@ -33,15 +33,9 @@ use from_request::Trait::{FromRequest, FromRequestParts};
 /// By default `#[derive(FromRequest)]` will call `FromRequest::from_request` for each field:
 ///
 /// ```
+/// use axum::{body::Bytes, extract::Extension};
+/// use axum_extra::{headers::ContentType, TypedHeader};
 /// use axum_macros::FromRequest;
-/// use axum::{
-///     extract::Extension,
-///     body::Bytes,
-/// };
-/// use axum_extra::{
-///     TypedHeader,
-///     headers::ContentType,
-/// };
 ///
 /// #[derive(FromRequest)]
 /// struct MyExtractor {
@@ -81,15 +75,9 @@ use from_request::Trait::{FromRequest, FromRequestParts};
 /// field itself doesn't need to implement `FromRequest`:
 ///
 /// ```
+/// use axum::{body::Bytes, extract::Extension};
+/// use axum_extra::{headers::ContentType, TypedHeader};
 /// use axum_macros::FromRequest;
-/// use axum::{
-///     extract::Extension,
-///     body::Bytes,
-/// };
-/// use axum_extra::{
-///     TypedHeader,
-///     headers::ContentType,
-/// };
 ///
 /// #[derive(FromRequest)]
 /// struct MyExtractor {
@@ -159,8 +147,8 @@ use from_request::Trait::{FromRequest, FromRequestParts};
 ///         rejection::{ExtensionRejection, StringRejection},
 ///         FromRequest,
 ///     },
+///     response::{IntoResponse, Response},
 ///     Extension,
-///     response::{Response, IntoResponse},
 /// };
 ///
 /// #[derive(FromRequest)]
@@ -250,8 +238,8 @@ use from_request::Trait::{FromRequest, FromRequestParts};
 /// instead of each field individually:
 ///
 /// ```
-/// use axum_macros::FromRequest;
 /// use axum::extract::Extension;
+/// use axum_macros::FromRequest;
 ///
 /// // This will extracted via `Extension::<State>::from_request`
 /// #[derive(Clone, FromRequest)]
@@ -385,14 +373,9 @@ pub fn derive_from_request(item: TokenStream) -> TokenStream {
 /// # Example
 ///
 /// ```
+/// use axum::extract::Query;
+/// use axum_extra::{headers::ContentType, TypedHeader};
 /// use axum_macros::FromRequestParts;
-/// use axum::{
-///     extract::Query,
-/// };
-/// use axum_extra::{
-///     TypedHeader,
-///     headers::ContentType,
-/// };
 /// use std::collections::HashMap;
 ///
 /// #[derive(FromRequestParts)]
@@ -478,7 +461,7 @@ pub fn derive_from_request_parts(item: TokenStream) -> TokenStream {
 /// As the error message says, handler function needs to be async.
 ///
 /// ```no_run
-/// use axum::{routing::get, Router, debug_handler};
+/// use axum::{debug_handler, routing::get, Router};
 ///
 /// #[tokio::main]
 /// async fn main() {
@@ -516,7 +499,10 @@ pub fn derive_from_request_parts(item: TokenStream) -> TokenStream {
 /// customize the state type you can set it with `#[debug_handler(state = ...)]`:
 ///
 /// ```
-/// use axum::{debug_handler, extract::{State, FromRef}};
+/// use axum::{
+///     debug_handler,
+///     extract::{FromRef, State},
+/// };
 ///
 /// #[debug_handler(state = AppState)]
 /// async fn handler(
@@ -592,12 +578,12 @@ pub fn debug_handler(_attr: TokenStream, input: TokenStream) -> TokenStream {
 ///
 /// ```no_run
 /// use axum::{
-///     routing::get,
-///     extract::Request,
-///     response::Response,
-///     Router,
-///     middleware::{self, Next},
 ///     debug_middleware,
+///     extract::Request,
+///     middleware::{self, Next},
+///     response::Response,
+///     routing::get,
+///     Router,
 /// };
 ///
 /// #[tokio::main]
@@ -671,9 +657,9 @@ pub fn derive_typed_path(input: TokenStream) -> TokenStream {
 ///
 /// ```
 /// use axum::{
-///     Router,
+///     extract::{FromRef, State},
 ///     routing::get,
-///     extract::{State, FromRef},
+///     Router,
 /// };
 ///
 /// #
