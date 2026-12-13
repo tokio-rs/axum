@@ -176,7 +176,10 @@ impl SignedCookieJar {
         let mut signed_jar = jar.signed_mut(&key);
         for cookie in cookies_from_request(headers) {
             if let Some(cookie) = signed_jar.verify(cookie) {
-                signed_jar.add_original(cookie);
+                // Only keep first cookie for a specific name
+                if signed_jar.get(cookie.name()).is_none() {
+                    signed_jar.add_original(cookie);
+                }
             }
         }
 
