@@ -5,7 +5,6 @@ categories = ["asynchronous", "network-programming", "web-programming::http-serv
 description = "Serve axum (and other tower-based) services with hyper"
 edition = "2021"
 rust-version = { workspace = true }
-homepage = "https://github.com/tokio-rs/axum"
 keywords = ["http", "web", "server"]
 license = "MIT"
 readme = "README.md"
@@ -41,6 +40,7 @@ tokio = [
     "dep:http-body",
     "dep:tower",
     "dep:tower-service",
+    "dep:tokio-util",
     "tokio/rt",
 ]
 tracing = ["dep:tracing"]
@@ -54,6 +54,7 @@ http-body = { version = "1.0.0", optional = true }
 hyper = { version = "1.4.0", optional = true }
 hyper-util = { version = "0.1.4", features = ["tokio", "server", "service"], optional = true }
 pin-project-lite = "0.2.7"
+tokio-util = { version = "0.7.5", optional = true }
 tower = { version = "0.5.2", default-features = false, features = ["util"], optional = true }
 tower-service = { version = "0.3", optional = true }
 tracing = { version = "0.1", default-features = false, optional = true }
