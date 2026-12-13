@@ -189,7 +189,8 @@ thorough explanation of the changes or the context. The description must be writ
 not by an AI assistant.
 
 If further context is needed, it should be collapsed inside a `details` expandable content.
-[pr_template]: .github/PULL_REQUEST_TEMPLATE.md
+
+ [pr_template]: .github/PULL_REQUEST_TEMPLATE.md
 
 ### Discuss and update
 
