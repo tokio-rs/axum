@@ -188,6 +188,7 @@ The description should be short, at most three sentences unless the complexity w
 thorough explanation of the changes or the context. The description must be written by a human and
 not by an AI assistant.
 
+If further context is needed, it should be collapsed inside a `details` expandable content.
 [pr_template]: .github/PULL_REQUEST_TEMPLATE.md
 
 ### Discuss and update
