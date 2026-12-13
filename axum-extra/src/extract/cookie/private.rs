@@ -159,7 +159,10 @@ impl PrivateCookieJar {
         let mut private_jar = jar.private_mut(&key);
         for cookie in cookies_from_request(headers) {
             if let Some(cookie) = private_jar.decrypt(cookie) {
-                private_jar.add_original(cookie);
+                // Only keep first cookie for a specific name
+                if private_jar.get(cookie.name()).is_none() {
+                    private_jar.add_original(cookie);
+                }
             }
         }
 

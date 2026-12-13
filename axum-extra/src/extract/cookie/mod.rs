@@ -122,7 +122,10 @@ impl CookieJar {
     pub fn from_headers(headers: &HeaderMap) -> Self {
         let mut jar = cookie::CookieJar::new();
         for cookie in cookies_from_request(headers) {
-            jar.add_original(cookie);
+            // Only keep first cookie for a specific name
+            if jar.get(cookie.name()).is_none() {
+                jar.add_original(cookie);
+            }
         }
         Self { jar }
     }
@@ -232,6 +235,8 @@ fn set_cookies(jar: cookie::CookieJar, headers: &mut HeaderMap) {
 mod tests {
     use super::*;
     use axum::{body::Body, extract::FromRef, http::Request, routing::get, Router};
+    use axum_extra::extract::cookie::{Cookie, CookieJar};
+    use http::{header, HeaderMap, HeaderValue};
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
@@ -339,6 +344,91 @@ mod tests {
         fn from(custom: CustomKey) -> Self {
             custom.0
         }
+    }
+
+    #[cfg(feature = "cookie")]
+    #[test]
+    fn select_most_specific_from_cookies_with_same_name() {
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::COOKIE,
+            HeaderValue::from_static("sid=specific_path; sid=root_path"),
+        );
+
+        // Cookies with same value are returned from most specific (left) to least-specific (right).
+        // We pick the most specific one.
+        assert_eq!(
+            CookieJar::from_headers(&h).get("sid").unwrap().value(),
+            "specific_path"
+        );
+    }
+
+    #[cfg(feature = "cookie-private")]
+    #[test]
+    fn private_select_most_specific_from_cookies_with_same_name() {
+        let key = Key::generate();
+        let seal = |k: &Key, val: &str| {
+            PrivateCookieJar::new(k.clone())
+                .add(Cookie::new("sid", val.to_owned()))
+                .into_response()
+                .headers()
+                .get(header::SET_COOKIE)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned()
+        };
+        let specific = seal(&key, "admin_path");
+        let broader = seal(&key, "root_path");
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::COOKIE,
+            format!("{specific}; {broader}").parse().unwrap(),
+        );
+
+        // Cookies with same value are returned from most specific (left) to least-specific (right).
+        // We pick the most specific one.
+        assert_eq!(
+            PrivateCookieJar::from_headers(&h, key)
+                .get("sid")
+                .unwrap()
+                .value(),
+            "admin_path"
+        );
+    }
+
+    #[cfg(feature = "cookie-signed")]
+    #[test]
+    fn signed_select_most_specific_from_cookies_with_same_name() {
+        let key = Key::generate();
+        let seal = |k: &Key, val: &str| {
+            SignedCookieJar::new(k.clone())
+                .add(Cookie::new("sid", val.to_owned()))
+                .into_response()
+                .headers()
+                .get(header::SET_COOKIE)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned()
+        };
+        let specific = seal(&key, "admin_path");
+        let broader = seal(&key, "root_path");
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::COOKIE,
+            format!("{specific}; {broader}").parse().unwrap(),
+        );
+
+        // Cookies with same value are returned from most specific (left) to least-specific (right).
+        // We pick the most specific one.
+        assert_eq!(
+            SignedCookieJar::from_headers(&h, key)
+                .get("sid")
+                .unwrap()
+                .value(),
+            "admin_path"
+        );
     }
 
     #[cfg(feature = "cookie-signed")]
