@@ -1208,7 +1208,7 @@ where
                     match $svc {
                         MethodEndpoint::None => {}
                         MethodEndpoint::Route(route) => {
-                            return route.clone().oneshot_inner_owned($req);
+                            return route.oneshot_inner($req);
                         }
                         MethodEndpoint::BoxedHandler(handler) => {
                             let route = handler.clone().into_route(state);
@@ -1247,7 +1247,7 @@ where
         call!(req, CONNECT, connect);
         call!(req, QUERY, query);
 
-        let future = fallback.clone().call_with_state(req, state);
+        let future = fallback.call_with_state(req, state);
 
         match allow_header {
             AllowHeader::None => future.allow_header(Bytes::new()),

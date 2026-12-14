@@ -6,5 +6,5 @@ publish = false
 
 [dependencies]
 axum = { path = "../../axum" }
-minijinja = "2.3.1"
+minijinja = "3"
 tokio = { version = "1.0", features = ["full"] }
