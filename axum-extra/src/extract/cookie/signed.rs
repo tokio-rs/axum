@@ -181,7 +181,7 @@ impl SignedCookieJar {
         let mut invalid = HashSet::new();
         for cookie in cookies_from_request(headers) {
             let name = cookie.name().to_owned();
-            if let Some(cookie) = signed_jar.verify(cookie.clone()) {
+            if let Some(cookie) = signed_jar.verify(cookie) {
                 // Only keep first cookie for a specific name
                 if signed_jar.get(cookie.name()).is_none() {
                     signed_jar.add_original(cookie);
