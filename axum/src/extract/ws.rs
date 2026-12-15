@@ -155,7 +155,6 @@ use hyper_util::rt::TokioIo;
 use sha1::{Digest, Sha1};
 use std::{
     borrow::Cow,
-    collections::BTreeSet,
     future::Future,
     pin::Pin,
     str,
@@ -188,7 +187,8 @@ pub struct WebSocketUpgrade<F = DefaultOnFailedUpgrade> {
     sec_websocket_key: Option<HeaderValue>,
     on_upgrade: hyper::upgrade::OnUpgrade,
     on_failed_upgrade: F,
-    sec_websocket_protocol: BTreeSet<HeaderValue>,
+    /// The subprotocols requested by the client, in the order the client sent them.
+    sec_websocket_protocol: Vec<HeaderValue>,
 }
 
 impl<F> std::fmt::Debug for WebSocketUpgrade<F> {
@@ -314,6 +314,12 @@ impl<F> WebSocketUpgrade<F> {
     }
 
     /// Return the WebSocket subprotocols requested by the client.
+    ///
+    /// The subprotocols are returned in the order the client sent them, which
+    /// [RFC 6455] defines as the client's order of preference. Each subprotocol
+    /// is returned only once, at the position where the client first sent it.
+    ///
+    /// [RFC 6455]: https://datatracker.ietf.org/doc/html/rfc6455#section-4.1
     ///
     /// # Examples
     ///
@@ -552,7 +558,13 @@ where
                 HeaderValue::from_bytes(proto.trim_ascii())
                     .expect("substring of HeaderValue is valid HeaderValue")
             })
-            .collect();
+            .fold(Vec::new(), |mut protocols, proto| {
+                // Keep each protocol once, at the position where the client first sent it.
+                if !protocols.contains(&proto) {
+                    protocols.push(proto);
+                }
+                protocols
+            });
 
         Ok(Self {
             config: Default::default(),
@@ -1262,6 +1274,52 @@ mod tests {
         let upgraded = TokioIo::new(upgraded);
         let socket = WebSocketStream::from_raw_socket(upgraded, protocol::Role::Client, None).await;
         test_echo_app(socket, response.headers()).await;
+    }
+
+    #[crate::test]
+    async fn requested_protocols_keep_client_order_without_duplicates() {
+        let app = Router::new().route(
+            "/",
+            any(|ws: WebSocketUpgrade| {
+                let requested = ws
+                    .requested_protocols()
+                    .map(|p| p.to_str().unwrap())
+                    .collect::<Vec<_>>()
+                    .join(",");
+                ready((
+                    [("x-requested-protocols", requested)],
+                    ws.on_upgrade(|_| async {}),
+                ))
+            }),
+        );
+
+        let client = crate::test_helpers::TestClient::new(app);
+
+        let res = client
+            .get("/")
+            .header("connection", "upgrade")
+            .header("upgrade", "websocket")
+            .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("sec-websocket-version", "13")
+            .header("sec-websocket-protocol", "wamp, soap")
+            .header("sec-websocket-protocol", "chat")
+            .await;
+
+        assert_eq!(res.status(), StatusCode::SWITCHING_PROTOCOLS);
+        assert_eq!(res.headers()["x-requested-protocols"], "wamp,soap,chat");
+
+        let res = client
+            .get("/")
+            .header("connection", "upgrade")
+            .header("upgrade", "websocket")
+            .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("sec-websocket-version", "13")
+            .header("sec-websocket-protocol", "b, chat, , chat")
+            .header("sec-websocket-protocol", "a, b,")
+            .await;
+
+        assert_eq!(res.status(), StatusCode::SWITCHING_PROTOCOLS);
+        assert_eq!(res.headers()["x-requested-protocols"], "b,chat,,a");
     }
 
     fn echo_app() -> Router {
