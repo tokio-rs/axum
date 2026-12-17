@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 # Unreleased
 
+- **fixed:** The `WebSocketUpgrade` rejection for an unsupported `Sec-WebSocket-Version`
+  now sends `Sec-WebSocket-Version: 13`, as RFC 6455 requires ([#4002])
 - **fixed:** `Path` and `InnerPath` return an error instead of panicking when a
   key-value pair contains an unsupported tuple or array value.
 - **breaking:** `tower-log` is no longer a default feature. Enable it explicitly to keep
@@ -61,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **fixed:** `Router::nest` and `Router::nest_service` now correctly strip
   prefixes containing escaped braces ([#3926])
 
+[#4002]: https://github.com/tokio-rs/axum/pull/4002
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
 [#3261]: https://github.com/tokio-rs/axum/pull/3261
