@@ -40,8 +40,10 @@ and this project adheres to [Semantic Versioning].
 - **added:** Add `FileStream::from_path_with_chunk_size` and
   `FileStream::try_range_response_with_chunk_size` ([#3973])
 - **changed:** Speed up the boundary collision check in `MultipartForm` ([#3975])
+- **fixed:** Deserialize empty query strings into `None` in `OptionalQuery` ([#3942])
 
 [#3968]: https://github.com/tokio-rs/axum/pull/3968
+[#3942]: https://github.com/tokio-rs/axum/issues/3942
 [#3916]: https://github.com/tokio-rs/axum/pull/3916
 [#3599]: https://github.com/tokio-rs/axum/pull/3599
 [#3586]: https://github.com/tokio-rs/axum/pull/3586
