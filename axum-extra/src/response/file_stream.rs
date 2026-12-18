@@ -410,7 +410,8 @@ where
                 format!(
                     "attachment; filename=\"{}\"",
                     super::content_disposition::EscapedQuotedString(&file_name)
-                ),
+                )
+                .into_bytes(),
             );
         }
 
@@ -853,6 +854,19 @@ mod tests {
             assert!(body.ends_with(&format!("--{boundary}--\r\n")));
         }
         Ok(())
+    }
+
+    #[test]
+    fn response_with_non_ascii_filename() {
+        let response = FileStream::new(stream::empty::<Result<Bytes, io::Error>>())
+            .file_name("Prüfung.mp4")
+            .into_response();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_DISPOSITION].as_bytes(),
+            "attachment; filename=\"Prüfung.mp4\"".as_bytes()
+        );
     }
 
     #[tokio::test]
