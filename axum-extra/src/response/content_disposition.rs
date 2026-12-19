@@ -19,6 +19,35 @@ impl fmt::Display for EscapedQuotedString<'_> {
     }
 }
 
+/// Format an attachment filename using an ASCII fallback and UTF-8 extended value when needed.
+pub(crate) fn attachment_filename(filename: &str) -> String {
+    let fallback: String = filename
+        .chars()
+        .map(|character| if character.is_ascii() { character } else { '_' })
+        .collect();
+
+    if filename.is_ascii() {
+        return format!(
+            "attachment; filename=\"{}\"",
+            EscapedQuotedString(&fallback)
+        );
+    }
+
+    let mut encoded = String::new();
+    for byte in filename.bytes() {
+        if byte.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            write!(encoded, "%{byte:02X}").expect("writing to a String cannot fail");
+        }
+    }
+
+    format!(
+        "attachment; filename=\"{}\"; filename*=UTF-8''{encoded}",
+        EscapedQuotedString(&fallback)
+    )
+}
+
 #[cfg(any(feature = "multipart", test))]
 pub(crate) fn contains_newlines(value: &str) -> bool {
     value.contains(['\r', '\n'])
