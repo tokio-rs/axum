@@ -20,6 +20,7 @@ impl fmt::Display for EscapedQuotedString<'_> {
 }
 
 /// Format an attachment filename using an ASCII fallback and UTF-8 extended value when needed.
+#[cfg(any(feature = "attachment", feature = "file-stream"))]
 pub(crate) fn attachment_filename(filename: &str) -> String {
     let fallback: String = filename
         .chars()
