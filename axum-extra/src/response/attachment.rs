@@ -1,4 +1,4 @@
-use super::content_disposition::EscapedQuotedString;
+use super::content_disposition::attachment_filename;
 use axum_core::response::IntoResponse;
 use http::{header, HeaderMap, HeaderValue};
 use tracing::error;
@@ -38,7 +38,7 @@ use tracing::error;
 #[must_use]
 pub struct Attachment<T> {
     inner: T,
-    filename: Option<HeaderValue>,
+    filename: Option<String>,
     content_type: Option<HeaderValue>,
 }
 
@@ -55,13 +55,12 @@ impl<T: IntoResponse> Attachment<T> {
     /// Sets the filename of the [`Attachment`].
     ///
     /// This updates the `Content-Disposition` header to add a filename.
-    pub fn filename<H: TryInto<HeaderValue>>(mut self, value: H) -> Self {
-        self.filename = match value.try_into() {
-            Ok(filename) if std::str::from_utf8(filename.as_bytes()).is_ok() => Some(filename),
-            _ => {
-                error!("Attachment filename contains invalid characters");
-                None
-            }
+    pub fn filename(mut self, value: impl AsRef<[u8]>) -> Self {
+        self.filename = if let Ok(filename) = std::str::from_utf8(value.as_ref()) {
+            Some(filename.to_owned())
+        } else {
+            error!("Attachment filename is not valid UTF-8");
+            None
         };
         self
     }
@@ -89,13 +88,8 @@ where
         }
 
         let content_disposition = if let Some(filename) = self.filename {
-            let filename_str = std::str::from_utf8(filename.as_bytes())
-                .expect("filename was checked to be valid UTF-8");
-            let value = format!(
-                "attachment; filename=\"{}\"",
-                EscapedQuotedString(filename_str)
-            );
-            HeaderValue::try_from(value).expect("This was a HeaderValue so this can not fail")
+            let value = attachment_filename(&filename);
+            HeaderValue::try_from(value).expect("attachment filename is encoded as ASCII")
         } else {
             HeaderValue::from_static("attachment")
         };
@@ -136,7 +130,7 @@ mod tests {
         let value = attachment.headers().get(CONTENT_DISPOSITION).unwrap();
         assert_eq!(
             std::str::from_utf8(value.as_bytes()).unwrap(),
-            "attachment; filename=\"Bericht-März.pdf\""
+            "attachment; filename=\"Bericht-M_rz.pdf\"; filename*=UTF-8''Bericht-M%C3%A4rz.pdf"
         );
     }
 
