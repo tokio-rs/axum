@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning].
 
 # Unreleased
 
+- **fixed:** Invalid cookies can be unset ([#4051])
+- **changed:** In the presence of several cookies with the same name, pick the most specific one ([#4045])
 - **fixed:** `Multipart` now returns `413 Payload Too Large` when the request body has
   been limited more than once ([#4023])
 - **changed:** `AsyncReadBody` reads in 64 KiB chunks instead of 4 KiB ([#3991])
@@ -52,6 +54,8 @@ and this project adheres to [Semantic Versioning].
 [#3978]: https://github.com/tokio-rs/axum/pull/3978
 [#3991]: https://github.com/tokio-rs/axum/pull/3991
 [#4023]: https://github.com/tokio-rs/axum/pull/4023
+[#4045]: https://github.com/tokio-rs/axum/pull/4045
+[#4051]: https://github.com/tokio-rs/axum/pull/4051
 
 # 0.12.6
 
