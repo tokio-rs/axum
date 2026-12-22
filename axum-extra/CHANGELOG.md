@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
+# 0.12.7
+
+- **fixed:** Invalid cookies can be unset ([#4051])
+- **changed:** In the presence of several cookies with the same name, pick the most specific one ([#4045])
+
+[#4045]: https://github.com/tokio-rs/axum/pull/4045
+[#4051]: https://github.com/tokio-rs/axum/pull/4051
+
 # 0.12.6
 
 - **fixed:** Escape backslashes and double quotes in `Content-Disposition` filenames
