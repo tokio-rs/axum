@@ -9,12 +9,17 @@
 use axum::{
     body::Bytes,
     error_handling::HandleErrorLayer,
-    extract::{DefaultBodyLimit, Path, State},
+    extract::{DefaultBodyLimit, FromRequestParts, Path, Request, State},
     handler::Handler,
     http::StatusCode,
-    response::IntoResponse,
+    middleware::Next,
+    response::{IntoResponse, Response},
     routing::{delete, get},
-    Router,
+    RequestExt, RequestPartsExt, Router,
+};
+use axum_extra::{
+    headers::{authorization::Bearer, Authorization},
+    TypedHeader,
 };
 use std::{
     borrow::Cow,
@@ -23,10 +28,7 @@ use std::{
     time::Duration,
 };
 use tower::{BoxError, ServiceBuilder};
-use tower_http::{
-    compression::CompressionLayer, limit::RequestBodyLimitLayer, trace::TraceLayer,
-    validate_request::ValidateRequestHeaderLayer,
-};
+use tower_http::{compression::CompressionLayer, limit::RequestBodyLimitLayer, trace::TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
@@ -114,7 +116,6 @@ async fn list_keys(State(state): State<SharedState>) -> String {
         .join("\n")
 }
 
-#[allow(deprecated)]
 fn admin_routes() -> Router<SharedState> {
     async fn delete_all_keys(State(state): State<SharedState>) {
         state.write().unwrap().db.clear();
@@ -124,12 +125,11 @@ fn admin_routes() -> Router<SharedState> {
         state.write().unwrap().db.remove(&key);
     }
 
-    #[allow(deprecated)] // FIXME
     Router::new()
         .route("/keys", delete(delete_all_keys))
         .route("/key/{key}", delete(remove_key))
         // Require bearer auth for all admin routes
-        .layer(ValidateRequestHeaderLayer::bearer("secret-token"))
+        .layer(axum::middleware::from_fn(check_bearer))
 }
 
 async fn handle_error(error: BoxError) -> impl IntoResponse {
@@ -148,4 +148,47 @@ async fn handle_error(error: BoxError) -> impl IntoResponse {
         StatusCode::INTERNAL_SERVER_ERROR,
         Cow::from(format!("Unhandled internal error: {error}")),
     )
+}
+
+struct RequireBearerAuth;
+
+#[allow(clippy::result_large_err)]
+async fn check_bearer(mut request: Request, next: Next) -> Result<impl IntoResponse, Response> {
+    request
+        .extract_parts::<RequireBearerAuth>()
+        .await
+        .map_err(IntoResponse::into_response)?;
+
+    Ok(next.run(request).await)
+}
+
+impl<S> FromRequestParts<S> for RequireBearerAuth
+where
+    S: Send + Sync,
+{
+    type Rejection = (StatusCode, String);
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        _state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        let TypedHeader(Authorization(bearer)) = parts
+            .extract::<TypedHeader<Authorization<Bearer>>>()
+            .await
+            .map_err(|_| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    String::from("Authorization header malformed or missing"),
+                )
+            })?;
+
+        if bearer.token() == "secret-token" {
+            Ok(RequireBearerAuth)
+        } else {
+            Err((
+                StatusCode::UNAUTHORIZED,
+                String::from("Invalid bearer token"),
+            ))
+        }
+    }
 }
