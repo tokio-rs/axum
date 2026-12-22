@@ -13,7 +13,7 @@ use axum::{
     handler::Handler,
     http::StatusCode,
     middleware::Next,
-    response::{IntoResponse, Response},
+    response::IntoResponse,
     routing::{delete, get},
     RequestExt, RequestPartsExt, Router,
 };
@@ -152,12 +152,11 @@ async fn handle_error(error: BoxError) -> impl IntoResponse {
 
 struct RequireBearerAuth;
 
-#[allow(clippy::result_large_err)]
-async fn check_bearer(mut request: Request, next: Next) -> Result<impl IntoResponse, Response> {
-    request
-        .extract_parts::<RequireBearerAuth>()
-        .await
-        .map_err(IntoResponse::into_response)?;
+async fn check_bearer(
+    mut request: Request,
+    next: Next,
+) -> Result<impl IntoResponse, (StatusCode, String)> {
+    request.extract_parts::<RequireBearerAuth>().await?;
 
     Ok(next.run(request).await)
 }
