@@ -9,7 +9,9 @@ the middleware added.
 This works similarly to [`Router::layer`] except the middleware will only run if
 the request matches a route. This is useful for middleware that returns early
 (such as authorization) which might otherwise convert a `404 Not Found` into a
-`401 Unauthorized`.
+`401 Unauthorized`. As with [`Router::layer`], the layer is cloned and applied
+separately to each route and method handler, so layers that create per-service
+state will not share that state across routes.
 
 This function will panic if no routes have been declared yet on the router,
 since the new layer will have no effect, and this is typically a bug.

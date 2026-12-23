@@ -61,6 +61,20 @@ used to rewrite the request URI. See ["Rewriting request URI in
 middleware"](crate::middleware#rewriting-request-uri-in-middleware) for more
 details and a workaround.
 
+# Stateful middleware
+
+`Router::layer` clones the layer and applies it separately to each route,
+method handler, and fallback in the router. Layers that create state inside
+[`Layer::layer`](tower::Layer::layer) — such as `tower`'s `ConcurrencyLimitLayer`
+or `RateLimitLayer` — will therefore maintain independent state per handler
+rather than one shared limit across the whole router.
+
+To share state across all routes, either use a layer that shares state across
+clones (such as `tower`'s `GlobalConcurrencyLimitLayer`) or wrap the entire
+`Router` from outside (see ["Rewriting request URI in
+middleware"](crate::middleware#rewriting-request-uri-in-middleware) for an
+example).
+
 # Error handling
 
 See [`middleware`](crate::middleware) for details on how error handling impacts
