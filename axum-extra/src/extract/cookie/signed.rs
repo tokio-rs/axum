@@ -6,7 +6,7 @@ use axum_core::{
 use cookie::SignedJar;
 use cookie::{Cookie, Key};
 use http::{request::Parts, HeaderMap};
-use std::{convert::Infallible, fmt, marker::PhantomData};
+use std::{collections::HashSet, convert::Infallible, fmt, marker::PhantomData};
 
 /// Extractor that grabs signed cookies from the request and manages the jar.
 ///
@@ -125,6 +125,7 @@ use std::{convert::Infallible, fmt, marker::PhantomData};
 pub struct SignedCookieJar<K = Key> {
     jar: cookie::CookieJar,
     key: Key,
+    invalid: HashSet<String>,
     // The key used to extract the key. Allows users to use multiple keys for different
     // jars. Maybe a library wants its own key.
     _marker: PhantomData<K>,
@@ -135,6 +136,7 @@ impl<K> fmt::Debug for SignedCookieJar<K> {
         f.debug_struct("SignedCookieJar")
             .field("jar", &self.jar)
             .field("key", &"REDACTED")
+            .field("invalid", &self.invalid)
             .finish()
     }
 }
@@ -152,11 +154,13 @@ where
         let SignedCookieJar {
             jar,
             key,
+            invalid,
             _marker: _,
         } = SignedCookieJar::from_headers(&parts.headers, key);
         Ok(Self {
             jar,
             key,
+            invalid,
             _marker: PhantomData,
         })
     }
@@ -173,9 +177,13 @@ impl SignedCookieJar {
     /// [`FromRequestParts`]: axum::extract::FromRequestParts
     pub fn from_headers(headers: &HeaderMap, key: Key) -> Self {
         let mut jar = cookie::CookieJar::new();
+        let mut invalid = HashSet::new();
         for cookie in cookies_from_request(headers) {
             // keep the signed value, `SignedJar::add_original` would sign it all over again
-            if jar.signed(&key).verify(cookie.clone()).is_some() {
+            if jar.signed(&key).verify(cookie.clone()).is_none() {
+                invalid.insert(cookie.name().to_owned());
+            } else if jar.get(cookie.name()).is_none() {
+                // Only keep first cookie for a specific name
                 jar.add_original(cookie);
             }
         }
@@ -183,6 +191,7 @@ impl SignedCookieJar {
         Self {
             jar,
             key,
+            invalid,
             _marker: PhantomData,
         }
     }
@@ -197,6 +206,7 @@ impl SignedCookieJar {
         Self {
             jar: Default::default(),
             key,
+            invalid: Default::default(),
             _marker: PhantomData,
         }
     }
@@ -238,6 +248,12 @@ impl<K> SignedCookieJar<K> {
     /// }
     /// ```
     pub fn remove<C: Into<Cookie<'static>>>(mut self, cookie: C) -> Self {
+        let cookie = cookie.into();
+
+        if self.invalid.contains(cookie.name()) {
+            self.signed_jar_mut().add_original(cookie.clone());
+        }
+
         self.signed_jar_mut().remove(cookie);
         self
     }
@@ -328,6 +344,7 @@ impl<K> Clone for SignedCookieJar<K> {
         Self {
             jar: self.jar.clone(),
             key: self.key.clone(),
+            invalid: self.invalid.clone(),
             _marker: self._marker,
         }
     }

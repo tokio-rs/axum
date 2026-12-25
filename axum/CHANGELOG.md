@@ -56,6 +56,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   been limited more than once ([#3897])
 - **changed:** Requests to routes wrapped by `Router::layer` no longer clone every
   inner layer, so their cost no longer grows superlinearly with layer depth ([#3915])
+- **fixed:** `MatchedPath` no longer has a doubled or trailing slash for the root
+  route of a router mounted with `nest_service` ([#3979])
+- **fixed:** `Router::nest` and `Router::nest_service` now correctly strip
+  prefixes containing escaped braces ([#3926])
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
@@ -83,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3433]: https://github.com/tokio-rs/axum/issues/3433
 [#3897]: https://github.com/tokio-rs/axum/pull/3897
 [#3915]: https://github.com/tokio-rs/axum/pull/3915
+[#3979]: https://github.com/tokio-rs/axum/pull/3979
+[#3926]: https://github.com/tokio-rs/axum/pull/3926
 
 # 0.8.9
 

@@ -70,7 +70,7 @@ use tower_layer::Layer;
 /// [`Json`]: https://docs.rs/axum/0.8/axum/struct.Json.html
 /// [`Form`]: https://docs.rs/axum/0.8/axum/struct.Form.html
 /// [`FromRequest`]: crate::extract::FromRequest
-/// [`RequestBodyLimit`]: tower_http::limit::RequestBodyLimit
+/// [`RequestBodyLimit`]: https://docs.rs/tower-http/latest/tower_http/limit/struct.RequestBodyLimit.html
 /// [`RequestExt::with_limited_body`]: crate::RequestExt::with_limited_body
 /// [`RequestExt::into_limited_body`]: crate::RequestExt::into_limited_body
 #[derive(Debug, Clone, Copy)]
@@ -116,6 +116,7 @@ impl DefaultBodyLimit {
     /// [`Bytes`]: bytes::Bytes
     /// [`Json`]: https://docs.rs/axum/0.8/axum/struct.Json.html
     /// [`Form`]: https://docs.rs/axum/0.8/axum/struct.Form.html
+    /// [`tower_http::limit`]: https://docs.rs/tower-http/latest/tower_http/limit/index.html
     pub const fn disable() -> Self {
         Self {
             kind: DefaultBodyLimitKind::Disable,
