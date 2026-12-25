@@ -19,6 +19,39 @@ impl fmt::Display for EscapedQuotedString<'_> {
     }
 }
 
+/// Build an `attachment` Content-Disposition value for `filename`.
+///
+/// ASCII names keep the plain quoted form. Non-ASCII names get an ASCII
+/// fallback plus the RFC 5987 `filename*` form, since header values
+/// themselves are not UTF-8.
+pub(crate) fn attachment_filename(filename: &str) -> String {
+    if filename.is_ascii() {
+        return format!("attachment; filename=\"{}\"", EscapedQuotedString(filename));
+    }
+    let fallback: String = filename
+        .chars()
+        .map(|c| if c.is_ascii() { c } else { '_' })
+        .collect();
+    let mut encoded = String::new();
+    for byte in filename.bytes() {
+        // RFC 5987 attr-char.
+        if byte.is_ascii_alphanumeric()
+            || matches!(
+                byte,
+                b'!' | b'#' | b'$' | b'&' | b'+' | b'-' | b'.' | b'^' | b'_' | b'`' | b'|' | b'~'
+            )
+        {
+            encoded.push(byte as char);
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    format!(
+        "attachment; filename=\"{}\"; filename*=UTF-8''{encoded}",
+        EscapedQuotedString(&fallback)
+    )
+}
+
 #[cfg(any(feature = "multipart", test))]
 pub(crate) fn contains_newlines(value: &str) -> bool {
     value.contains(['\r', '\n'])
@@ -46,6 +79,22 @@ mod tests {
         assert_eq!(
             EscapedQuotedString("file\\name.txt").to_string(),
             "file\\\\name.txt",
+        );
+    }
+
+    #[test]
+    fn attachment_filename_ascii() {
+        assert_eq!(
+            attachment_filename("report.pdf"),
+            "attachment; filename=\"report.pdf\""
+        );
+    }
+
+    #[test]
+    fn attachment_filename_non_ascii() {
+        assert_eq!(
+            attachment_filename("Prüfung.mp4"),
+            "attachment; filename=\"Pr_fung.mp4\"; filename*=UTF-8''Pr%C3%BCfung.mp4"
         );
     }
 

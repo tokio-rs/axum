@@ -407,11 +407,7 @@ where
         if let Some(file_name) = self.file_name {
             resp = resp.header(
                 header::CONTENT_DISPOSITION,
-                format!(
-                    "attachment; filename=\"{}\"",
-                    super::content_disposition::EscapedQuotedString(&file_name)
-                )
-                .into_bytes(),
+                super::content_disposition::attachment_filename(&file_name),
             );
         }
 
@@ -864,8 +860,8 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
-            response.headers()[header::CONTENT_DISPOSITION].as_bytes(),
-            "attachment; filename=\"Prüfung.mp4\"".as_bytes()
+            response.headers()[header::CONTENT_DISPOSITION],
+            "attachment; filename=\"Pr_fung.mp4\"; filename*=UTF-8''Pr%C3%BCfung.mp4"
         );
     }
 
