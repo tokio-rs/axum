@@ -1,7 +1,7 @@
 //! HTTP body utilities.
 
 #[doc(no_inline)]
-pub use http_body::{Body as HttpBody, Frame};
+pub use http_body::{Body as HttpBody, Frame, SizeHint};
 
 #[doc(no_inline)]
 pub use bytes::Bytes;
