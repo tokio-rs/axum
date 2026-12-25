@@ -133,7 +133,10 @@ impl CookieJar {
     pub fn from_headers(headers: &HeaderMap) -> Self {
         let mut jar = cookie::CookieJar::new();
         for cookie in cookies_from_request(headers) {
-            jar.add_original(cookie);
+            // Only keep first cookie for a specific name
+            if jar.get(cookie.name()).is_none() {
+                jar.add_original(cookie);
+            }
         }
         Self { jar }
     }
@@ -243,6 +246,8 @@ fn set_cookies(jar: &cookie::CookieJar, headers: &mut HeaderMap) {
 mod tests {
     use super::*;
     use axum::{body::Body, extract::FromRef, http::Request, routing::get, Router};
+    use axum_extra::extract::cookie::{Cookie, CookieJar};
+    use http::{header, HeaderMap, HeaderValue};
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
@@ -352,6 +357,69 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "cookie")]
+    #[test]
+    fn select_most_specific_from_cookies_with_same_name() {
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::COOKIE,
+            HeaderValue::from_static("sid=specific_path; sid=root_path"),
+        );
+
+        // Cookies with same value are returned from most specific (left) to least-specific (right).
+        // We pick the most specific one.
+        assert_eq!(
+            CookieJar::from_headers(&h).get("sid").unwrap().value(),
+            "specific_path"
+        );
+    }
+
+    #[cfg(feature = "cookie-private")]
+    #[test]
+    fn private_select_most_specific_from_cookies_with_same_name() {
+        let key = Key::generate();
+        let specific = private_cookie(&key, "admin_path");
+        let broader = private_cookie(&key, "root_path");
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::COOKIE,
+            format!("{specific}; {broader}").parse().unwrap(),
+        );
+
+        // Cookies with same value are returned from most specific (left) to least-specific (right).
+        // We pick the most specific one.
+        assert_eq!(
+            PrivateCookieJar::from_headers(&h, key)
+                .get("sid")
+                .unwrap()
+                .value(),
+            "admin_path"
+        );
+    }
+
+    #[cfg(feature = "cookie-signed")]
+    #[test]
+    fn signed_select_most_specific_from_cookies_with_same_name() {
+        let key = Key::generate();
+        let specific = signed_cookie(&key, "admin_path");
+        let broader = signed_cookie(&key, "root_path");
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::COOKIE,
+            format!("{specific}; {broader}").parse().unwrap(),
+        );
+
+        // Cookies with same value are returned from most specific (left) to least-specific (right).
+        // We pick the most specific one.
+        assert_eq!(
+            SignedCookieJar::from_headers(&h, key)
+                .get("sid")
+                .unwrap()
+                .value(),
+            "admin_path"
+        );
+    }
+
     #[cfg(feature = "cookie-signed")]
     #[tokio::test]
     async fn signed_cannot_access_invalid_cookies() {
@@ -381,6 +449,156 @@ mod tests {
             .unwrap();
         let body = body_text(res).await;
         assert_eq!(body, "None");
+    }
+
+    #[cfg(feature = "cookie-private")]
+    #[test]
+    fn private_unset_invalid_cookie() {
+        let old_key = Key::generate();
+        let new_key = Key::generate();
+
+        let invalid = private_cookie(&old_key, "old_session");
+        let mut req_headers = HeaderMap::new();
+        req_headers.insert(header::COOKIE, invalid.parse().unwrap());
+
+        let jar = PrivateCookieJar::from_headers(&req_headers, new_key);
+        assert!(jar.get("sid").is_none());
+        assert_eq!(jar.iter().count(), 0);
+
+        // logic to remove the old cookie with some path
+        let jar = jar.remove(Cookie::build(("sid", "")).path("/admin"));
+
+        let resp = jar.into_response();
+        let sc = resp
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(sc.starts_with("sid=;") && sc.contains("Max-Age=0") && sc.contains("Path=/admin"));
+    }
+
+    #[cfg(feature = "cookie-signed")]
+    #[test]
+    fn signed_unset_invalid_cookie() {
+        let old_key = Key::generate();
+        let new_key = Key::generate();
+
+        let invalid = signed_cookie(&old_key, "old_session");
+        let mut req_headers = HeaderMap::new();
+        req_headers.insert(header::COOKIE, invalid.parse().unwrap());
+
+        let jar = SignedCookieJar::from_headers(&req_headers, new_key);
+        assert!(jar.get("sid").is_none());
+        assert_eq!(jar.iter().count(), 0);
+
+        // logic to remove the old cookie with some path
+        let jar = jar.remove(Cookie::build(("sid", "")).path("/admin"));
+
+        let resp = jar.into_response();
+        let sc = resp
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(sc.starts_with("sid=;") && sc.contains("Max-Age=0"));
+    }
+
+    #[cfg(feature = "cookie-private")]
+    #[test]
+    fn private_does_not_unset_invalid_cookie_if_reset() {
+        let old_key = Key::generate();
+        let new_key = Key::generate();
+
+        let rotated = private_cookie(&old_key, "old_session");
+
+        let mut req_headers = HeaderMap::new();
+        req_headers.insert(header::COOKIE, rotated.parse().unwrap());
+
+        let jar = PrivateCookieJar::from_headers(&req_headers, new_key);
+        assert!(jar.get("sid").is_none());
+        assert_eq!(jar.iter().count(), 0);
+
+        // logic to remove the old cookie with some path
+        let jar = jar.remove(Cookie::build(("sid", "")).path("/admin"));
+
+        // the handler set a new cookie as the old one is invalid
+        let jar = jar.add(Cookie::new("sid", "new_session"));
+
+        let resp = jar.into_response();
+        let sc = resp
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(
+            sc.starts_with("sid=") && !sc.starts_with("sid=;") && !sc.contains("Max-Age=0"),
+            "{}",
+            &sc
+        );
+    }
+
+    #[cfg(feature = "cookie-signed")]
+    #[test]
+    fn signed_does_not_unset_invalid_cookie_if_reset() {
+        let old_key = Key::generate();
+        let new_key = Key::generate();
+
+        let rotated = signed_cookie(&old_key, "old_session");
+
+        let mut req_headers = HeaderMap::new();
+        req_headers.insert(header::COOKIE, rotated.parse().unwrap());
+
+        let jar = SignedCookieJar::from_headers(&req_headers, new_key);
+        assert!(jar.get("sid").is_none());
+        assert_eq!(jar.iter().count(), 0);
+
+        // logic to remove the old cookie with some path
+        let jar = jar.remove(Cookie::build(("sid", "")).path("/admin"));
+
+        // the handler set a new cookie as the old one is invalid
+        let jar = jar.add(Cookie::new("sid", "new_session"));
+
+        let resp = jar.into_response();
+        let sc = resp
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(
+            sc.starts_with("sid=") && sc.contains("new_session") && !sc.contains("Max-Age=0"),
+            "{}",
+            &sc
+        );
+    }
+
+    #[cfg(feature = "cookie-private")]
+    fn private_cookie(k: &Key, value: &str) -> String {
+        PrivateCookieJar::new(k.clone())
+            .add(Cookie::new("sid", value.to_owned()))
+            .into_response()
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    #[cfg(feature = "cookie-signed")]
+    fn signed_cookie(k: &Key, value: &str) -> String {
+        SignedCookieJar::new(k.clone())
+            .add(Cookie::new("sid", value.to_owned()))
+            .into_response()
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned()
     }
 
     async fn body_text<B>(body: B) -> String
