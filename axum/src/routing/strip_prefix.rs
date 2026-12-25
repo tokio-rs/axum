@@ -141,20 +141,24 @@ fn strip_prefix(uri: &Uri, prefix: &str) -> Option<StrippedUri> {
     }
 
     // if the prefix matches it will always do so up until a `/`, it cannot match only
-    // part of a segment. Therefore this will always be at a char boundary and `split_at` won't
+    // part of a segment. Therefore this will always be at a char boundary and slicing won't
     // panic
-    let after_prefix = uri.path().split_at(matching_prefix_length?).1;
+    let path = uri.path();
+    let prefix_length = matching_prefix_length?;
+    let mut after_prefix = &path[prefix_length..];
+    if !after_prefix.is_empty() && !after_prefix.starts_with('/') {
+        // the prefix ended in a `/`, which the new path has to start with
+        after_prefix = &path[prefix_length - 1..];
+    }
 
-    let new_path_and_query = match (after_prefix.chars().next(), path_and_query.query()) {
-        (None, None) => PathAndQuery::from_static("/"),
+    let query = path_and_query.query();
+    let new_path_and_query = if after_prefix.is_empty() && query.is_none() {
+        PathAndQuery::from_static("/")
+    } else {
         // the new path and the query are the tail of the original, so no new string is needed
-        (None | Some('/'), query) => {
-            let original = path_and_query.as_str();
-            let tail_len = after_prefix.len() + query.map_or(0, |query| query.len() + 1);
-            original[original.len() - tail_len..].parse().unwrap()
-        }
-        (Some(_), None) => format!("/{after_prefix}").parse().unwrap(),
-        (Some(_), Some(query)) => format!("/{after_prefix}?{query}").parse().unwrap(),
+        let original = path_and_query.as_str();
+        let tail_len = after_prefix.len() + query.map_or(0, |query| query.len() + 1);
+        original[original.len() - tail_len..].parse().unwrap()
     };
 
     let mut parts = uri.clone().into_parts();
@@ -323,6 +327,13 @@ mod tests {
         uri = "/a/?x=1",
         prefix = "/a",
         expected = Some("/?x=1"),
+    );
+
+    test!(
+        query_prefix_trailing_slash,
+        uri = "/a/b?x=1",
+        prefix = "/a/",
+        expected = Some("/b?x=1"),
     );
 
     test!(
