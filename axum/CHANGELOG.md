@@ -52,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   responses ([#3937])
 - **fixed:** Successful responses to `CONNECT` no longer keep `content-length` or
   `transfer-encoding` headers after their body is removed ([#3907])
+- **added:** `Redirect::found` and `Redirect::moved_permanently` for HTTP 302 Found and 301 Moved Permanently,
+  respectively ([#3802])
 - **fixed:** Multipart now returns `413 Payload Too Large` when the request body has
   been limited more than once ([#3897])
 - **changed:** Requests to routes wrapped by `Router::layer` no longer clone every
@@ -84,6 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3779]: https://github.com/tokio-rs/axum/pull/3779
 [#3928]: https://github.com/tokio-rs/axum/pull/3928
 [#3907]: https://github.com/tokio-rs/axum/pull/3907
+[#3802]: https://github.com/tokio-rs/axum/pull/3802
 [#3433]: https://github.com/tokio-rs/axum/issues/3433
 [#3897]: https://github.com/tokio-rs/axum/pull/3897
 [#3915]: https://github.com/tokio-rs/axum/pull/3915
