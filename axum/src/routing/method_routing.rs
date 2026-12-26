@@ -670,7 +670,10 @@ where
         T: 'static,
         S: Send + Sync + 'static,
     {
-        self.fallback = Fallback::BoxedHandler(BoxedIntoRoute::from_handler(handler));
+        self.fallback = Fallback::BoxedHandler(
+            BoxedIntoRoute::from_handler(handler),
+            super::FallbackKind::Method,
+        );
         self
     }
 
@@ -1035,7 +1038,7 @@ where
         T::Response: IntoResponse + 'static,
         T::Future: Send + 'static,
     {
-        self.fallback = Fallback::Service(Route::new(svc));
+        self.fallback = Fallback::Service(Route::new(svc), super::FallbackKind::Method);
         self
     }
 
@@ -1190,6 +1193,13 @@ where
         S: 'static,
     {
         self.layer(HandleErrorLayer::new(f))
+    }
+
+    pub(super) fn any_with_fallback(fallback: Fallback<S, E>) -> Self {
+        Self {
+            fallback,
+            ..Self::new().skip_allow_header()
+        }
     }
 
     fn skip_allow_header(mut self) -> Self {

@@ -125,7 +125,7 @@ where
             match route {
                 Endpoint::MethodRouter(method_router) => self.route(path, method_router)?,
                 // `route_service` would wrap this `Route` in another `Route`
-                endpoint @ Endpoint::Route(_) => self.route_endpoint(path, endpoint)?,
+                endpoint => self.route_endpoint(path, endpoint)?,
             }
         }
 
@@ -205,8 +205,8 @@ where
             Endpoint::MethodRouter(method_router) => {
                 self.route(&path, method_router)?;
             }
-            Endpoint::Route(route) => {
-                self.route_endpoint(&path, Endpoint::Route(route))?;
+            endpoint => {
+                self.route_endpoint(&path, endpoint)?;
             }
         }
 
@@ -306,6 +306,7 @@ where
                     Endpoint::MethodRouter(method_router.with_state(state.clone()))
                 }
                 Endpoint::Route(route) => Endpoint::Route(route),
+                Endpoint::FallbackService(route) => Endpoint::FallbackService(route),
             })
             .collect();
 
@@ -361,12 +362,7 @@ where
                     .expect("no route for id. This is a bug in axum. Please file an issue");
 
                 let req = Request::from_parts(parts, body);
-                match endpoint {
-                    Endpoint::MethodRouter(method_router) => {
-                        Ok(method_router.call_with_state(req, state))
-                    }
-                    Endpoint::Route(route) => Ok(route.call_ref(req)),
-                }
+                Ok(endpoint.call_with_state(req, state))
             }
             // explicitly handle all variants in case matchit adds
             // new ones we need to handle differently
