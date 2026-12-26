@@ -133,7 +133,7 @@ mod tests {
         let value = attachment.headers().get(CONTENT_DISPOSITION).unwrap();
         assert_eq!(
             std::str::from_utf8(value.as_bytes()).unwrap(),
-            "attachment; filename=\"Bericht-März.pdf\""
+            "attachment; filename=\"Bericht-M_rz.pdf\"; filename*=UTF-8''Bericht-M%C3%A4rz.pdf"
         );
     }
 

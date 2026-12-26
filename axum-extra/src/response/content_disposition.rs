@@ -24,6 +24,7 @@ impl fmt::Display for EscapedQuotedString<'_> {
 /// ASCII names keep the plain quoted form. Non-ASCII names get an ASCII
 /// fallback plus the RFC 5987 `filename*` form, since header values
 /// themselves are not UTF-8.
+#[cfg(any(feature = "attachment", feature = "file-stream", test))]
 pub(crate) fn attachment_filename(filename: &str) -> String {
     if filename.is_ascii() {
         return format!("attachment; filename=\"{}\"", EscapedQuotedString(filename));
