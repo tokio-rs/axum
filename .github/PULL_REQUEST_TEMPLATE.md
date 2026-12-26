@@ -7,6 +7,8 @@ Bug fixes and new features should include tests.
 Contributors guide: https://github.com/tokio-rs/axum/blob/master/CONTRIBUTING.md
 -->
 
+- [ ] Text in this PR description has been written by a human
+
 ## Motivation
 
 <!--

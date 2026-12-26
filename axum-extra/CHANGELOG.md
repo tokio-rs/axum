@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning].
   `TryInto<HeaderValue>`, so non-ASCII filenames also work with http 1.6 ([#3985])
 - **added:** `Attachment::filename` sends non-ASCII filenames using `filename*`
   with an ASCII `filename` fallback ([#3985])
+- **fixed:** Invalid cookies can be unset ([#4051])
+- **changed:** In the presence of several cookies with the same name, pick the most specific one ([#4045])
 - **fixed:** `Multipart` now returns `413 Payload Too Large` when the request body has
   been limited more than once ([#4023])
 - **changed:** `AsyncReadBody` reads in 64 KiB chunks instead of 4 KiB ([#3991])
@@ -57,6 +59,8 @@ and this project adheres to [Semantic Versioning].
 [#3985]: https://github.com/tokio-rs/axum/issues/3985
 [#3991]: https://github.com/tokio-rs/axum/pull/3991
 [#4023]: https://github.com/tokio-rs/axum/pull/4023
+[#4045]: https://github.com/tokio-rs/axum/pull/4045
+[#4051]: https://github.com/tokio-rs/axum/pull/4051
 
 # 0.12.6
 
