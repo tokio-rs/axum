@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **breaking:** `axum::serve` future output type has been adjusted to remove `io::Result`
   (never returned `Err`) and be an uninhabited type if `with_graceful_shutdown` is not used
   (because it was already never terminating if that method wasn't used) ([#3601])
+- **breaking:** `axum::serve(listener, router)` now finalizes the `Router` once
+  (on the first accepted connection) instead of on every accepted connection,
+  matching `router.into_make_service()`. Middleware layers are now instantiated
+  once per route/method handler and shared across connections rather than
+  created per connection, which also fixes stateful layers such as `tower`'s
+  `RateLimitLayer` (with `BufferLayer`) and `ConcurrencyLimitLayer`
+  ([#3936], [#2634])
 - **added:** New `ListenerExt::limit_connections` allows limiting concurrent `axum::serve` connections ([#3489])
 - **added:** `MethodRouter::method_filter` ([#3586])
 - **added:** `serve::Executor` trait and `Serve::with_executor` for customizing how connection
@@ -89,6 +96,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3915]: https://github.com/tokio-rs/axum/pull/3915
 [#3979]: https://github.com/tokio-rs/axum/pull/3979
 [#3926]: https://github.com/tokio-rs/axum/pull/3926
+[#3936]: https://github.com/tokio-rs/axum/pull/3936
+[#2634]: https://github.com/tokio-rs/axum/issues/2634
 
 # 0.8.9
 
