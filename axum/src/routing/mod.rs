@@ -213,12 +213,17 @@ where
 
         let RouterInner {
             path_router,
-            default_fallback: _,
-            // we don't need to inherit the catch-all fallback. It is only used for CONNECT
-            // requests with an empty path. If we were to inherit the catch-all fallback
-            // it would end up matching `/{path}/*` which doesn't match empty paths.
-            catch_all_fallback: _,
+            default_fallback,
+            catch_all_fallback,
         } = router.into_inner();
+
+        let fallback = (!default_fallback)
+            .then(|| {
+                catch_all_fallback
+                    .try_into_endpoint()
+                    .map(wrap_fallback_endpoint)
+            })
+            .flatten();
 
         tap_inner!(self, mut this => {
             panic_on_err!(
@@ -228,6 +233,7 @@ where
                         path,
                         path_router,
                         &root,
+                        fallback,
                     )
             );
         })
@@ -472,41 +478,13 @@ where
 
     fn fallback_endpoint(self, endpoint: Endpoint<S>) -> Self {
         tap_inner!(self, mut this => {
-            _ = this.path_router.route_endpoint(
-                "/",
-                endpoint.clone().layer(
-                    layer_fn(
-                        |route: Route| {
-                            service_fn(
-                                #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
-                                move |mut request: Request| {
-                                    #[cfg(feature = "matched-path")]
-                                    request.extensions_mut().remove::<MatchedPath>();
-                                    route.oneshot_inner(request)
-                                }
-                            )
-                        }
-                    )
-                )
-            );
+            _ = this
+                .path_router
+                .route_endpoint("/", wrap_fallback_endpoint(endpoint.clone()));
 
-            _ = this.path_router.route_endpoint(
-                FALLBACK_PARAM_PATH,
-                endpoint.layer(
-                    layer_fn(
-                        |route: Route| {
-                            service_fn(
-                                #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
-                                move |mut request: Request| {
-                                    #[cfg(feature = "matched-path")]
-                                    request.extensions_mut().remove::<MatchedPath>();
-                                    route.oneshot_inner(request)
-                                }
-                            )
-                        }
-                    )
-                )
-            );
+            _ = this
+                .path_router
+                .route_endpoint(FALLBACK_PARAM_PATH, wrap_fallback_endpoint(endpoint));
 
             this.default_fallback = false;
         })
@@ -839,6 +817,35 @@ where
     }
 }
 
+impl<S> Fallback<S, Infallible>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    fn try_into_endpoint(self) -> Option<Endpoint<S>> {
+        match self {
+            Self::Default(_) => None,
+            Self::Service(route) => Some(Endpoint::Route(route)),
+            Self::BoxedHandler(handler) => Some(Endpoint::BoxedHandler(handler)),
+        }
+    }
+}
+
+fn wrap_fallback_endpoint<S>(endpoint: Endpoint<S>) -> Endpoint<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    endpoint.layer(layer_fn(|route: Route| {
+        service_fn(
+            #[cfg_attr(not(feature = "matched-path"), allow(unused_mut))]
+            move |mut request: Request| {
+                #[cfg(feature = "matched-path")]
+                request.extensions_mut().remove::<MatchedPath>();
+                route.oneshot_inner(request)
+            },
+        )
+    }))
+}
+
 impl<S, E> Clone for Fallback<S, E> {
     fn clone(&self) -> Self {
         match self {
@@ -863,6 +870,7 @@ impl<S, E> fmt::Debug for Fallback<S, E> {
 enum Endpoint<S> {
     MethodRouter(MethodRouter<S>),
     Route(Route),
+    BoxedHandler(BoxedIntoRoute<S, Infallible>),
 }
 
 impl<S> Endpoint<S>
@@ -880,6 +888,9 @@ where
         match self {
             Self::MethodRouter(method_router) => Self::MethodRouter(method_router.layer(layer)),
             Self::Route(route) => Self::Route(route.layer(layer)),
+            Self::BoxedHandler(handler) => {
+                Self::BoxedHandler(handler.map(move |route| route.layer(layer)))
+            }
         }
     }
 }
@@ -889,6 +900,7 @@ impl<S> Clone for Endpoint<S> {
         match self {
             Self::MethodRouter(inner) => Self::MethodRouter(inner.clone()),
             Self::Route(inner) => Self::Route(inner.clone()),
+            Self::BoxedHandler(inner) => Self::BoxedHandler(inner.clone()),
         }
     }
 }
@@ -900,6 +912,7 @@ impl<S> fmt::Debug for Endpoint<S> {
                 f.debug_tuple("MethodRouter").field(method_router).finish()
             }
             Self::Route(route) => f.debug_tuple("Route").field(route).finish(),
+            Self::BoxedHandler(_) => f.debug_tuple("BoxedHandler").finish(),
         }
     }
 }
