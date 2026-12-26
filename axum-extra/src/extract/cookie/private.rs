@@ -160,17 +160,14 @@ impl PrivateCookieJar {
     /// [`FromRequestParts`]: axum::extract::FromRequestParts
     pub fn from_headers(headers: &HeaderMap, key: Key) -> Self {
         let mut jar = cookie::CookieJar::new();
-        let mut private_jar = jar.private_mut(&key);
         let mut invalid = HashSet::new();
         for cookie in cookies_from_request(headers) {
-            let name = cookie.name().to_owned();
-            if let Some(cookie) = private_jar.decrypt(cookie) {
+            // keep the sealed value, `PrivateJar::add_original` would encrypt it all over again
+            if jar.private(&key).decrypt(cookie.clone()).is_none() {
+                invalid.insert(cookie.name().to_owned());
+            } else if jar.get(cookie.name()).is_none() {
                 // Only keep first cookie for a specific name
-                if private_jar.get(cookie.name()).is_none() {
-                    private_jar.add_original(cookie);
-                }
-            } else {
-                invalid.insert(name);
+                jar.add_original(cookie);
             }
         }
 
@@ -333,5 +330,28 @@ impl<K> Clone for PrivateCookieJar<K> {
             invalid: self.invalid.clone(),
             _marker: self._marker,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_headers_keeps_the_encrypted_value() {
+        let key = Key::generate();
+        let mut sealed = cookie::CookieJar::new();
+        sealed.private_mut(&key).add(Cookie::new("key", "value"));
+        let sealed = sealed.get("key").unwrap().value().to_owned();
+
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            http::header::COOKIE,
+            format!("key={sealed}").parse().unwrap(),
+        );
+        let jar = PrivateCookieJar::<Key>::from_headers(&headers, key);
+
+        assert_eq!(jar.jar.get("key").unwrap().value(), sealed);
+        assert_eq!(jar.get("key").unwrap().value(), "value");
     }
 }

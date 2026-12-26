@@ -177,17 +177,14 @@ impl SignedCookieJar {
     /// [`FromRequestParts`]: axum::extract::FromRequestParts
     pub fn from_headers(headers: &HeaderMap, key: Key) -> Self {
         let mut jar = cookie::CookieJar::new();
-        let mut signed_jar = jar.signed_mut(&key);
         let mut invalid = HashSet::new();
         for cookie in cookies_from_request(headers) {
-            let name = cookie.name().to_owned();
-            if let Some(cookie) = signed_jar.verify(cookie) {
+            // keep the signed value, `SignedJar::add_original` would sign it all over again
+            if jar.signed(&key).verify(cookie.clone()).is_none() {
+                invalid.insert(cookie.name().to_owned());
+            } else if jar.get(cookie.name()).is_none() {
                 // Only keep first cookie for a specific name
-                if signed_jar.get(cookie.name()).is_none() {
-                    signed_jar.add_original(cookie);
-                }
-            } else {
-                invalid.insert(name);
+                jar.add_original(cookie);
             }
         }
 
@@ -350,5 +347,28 @@ impl<K> Clone for SignedCookieJar<K> {
             invalid: self.invalid.clone(),
             _marker: self._marker,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_headers_keeps_the_signed_value() {
+        let key = Key::generate();
+        let mut signed = cookie::CookieJar::new();
+        signed.signed_mut(&key).add(Cookie::new("key", "value"));
+        let signed = signed.get("key").unwrap().value().to_owned();
+
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            http::header::COOKIE,
+            format!("key={signed}").parse().unwrap(),
+        );
+        let jar = SignedCookieJar::<Key>::from_headers(&headers, key);
+
+        assert_eq!(jar.jar.get("key").unwrap().value(), signed);
+        assert_eq!(jar.get("key").unwrap().value(), "value");
     }
 }
