@@ -1,23 +1,7 @@
-use super::content_disposition::EscapedQuotedString;
+use super::content_disposition::attachment_with_filename;
 use axum_core::response::IntoResponse;
 use http::{header, HeaderMap, HeaderValue};
-use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use tracing::error;
-
-// Encode everything except RFC 8187's attr-char characters.
-const FILENAME_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
-    .remove(b'!')
-    .remove(b'#')
-    .remove(b'$')
-    .remove(b'&')
-    .remove(b'+')
-    .remove(b'-')
-    .remove(b'.')
-    .remove(b'^')
-    .remove(b'_')
-    .remove(b'`')
-    .remove(b'|')
-    .remove(b'~');
 
 /// A file attachment response.
 ///
@@ -76,8 +60,12 @@ impl<T: IntoResponse> Attachment<T> {
     /// `filename` fallback for clients that do not support it. In the fallback,
     /// each non-ASCII character is replaced with `_`. Percent signs are preserved.
     /// ASCII filenames use only the `filename` parameter.
-    pub fn filename<H: TryInto<HeaderValue>>(mut self, value: H) -> Self {
-        self.filename = match value.try_into() {
+    ///
+    /// The filename must be valid UTF-8 and must not contain control characters other
+    /// than tab. Otherwise, no filename is sent.
+    pub fn filename(mut self, value: impl AsRef<[u8]>) -> Self {
+        // String conversions to `HeaderValue` reject non-ASCII characters since http 1.6
+        self.filename = match HeaderValue::from_bytes(value.as_ref()) {
             Ok(filename) if std::str::from_utf8(filename.as_bytes()).is_ok() => Some(filename),
             _ => {
                 error!("Attachment filename contains invalid characters");
@@ -112,23 +100,8 @@ where
         let content_disposition = if let Some(filename) = self.filename {
             let filename_str = std::str::from_utf8(filename.as_bytes())
                 .expect("filename was checked to be valid UTF-8");
-            let value = if filename_str.is_ascii() {
-                format!(
-                    "attachment; filename=\"{}\"",
-                    EscapedQuotedString(filename_str)
-                )
-            } else {
-                let fallback: String = filename_str
-                    .chars()
-                    .map(|c| if c.is_ascii() { c } else { '_' })
-                    .collect();
-                format!(
-                    "attachment; filename=\"{}\"; filename*=UTF-8''{}",
-                    EscapedQuotedString(&fallback),
-                    utf8_percent_encode(filename_str, FILENAME_ENCODE_SET)
-                )
-            };
-            HeaderValue::try_from(value).expect("This was a HeaderValue so this can not fail")
+            HeaderValue::try_from(attachment_with_filename(filename_str))
+                .expect("filename was checked to be a valid header value")
         } else {
             HeaderValue::from_static("attachment")
         };
@@ -171,6 +144,23 @@ mod tests {
             std::str::from_utf8(value.as_bytes()).unwrap(),
             "attachment; filename=\"Bericht-M_rz.pdf\"; filename*=UTF-8''Bericht-M%C3%A4rz.pdf"
         );
+    }
+
+    #[test]
+    fn attachment_accepts_strings_bytes_and_header_values() {
+        let name = "Bericht-März.pdf";
+        let owned_name = String::from(name);
+        for attachment in [
+            Attachment::new("data").filename(name),
+            Attachment::new("data").filename(owned_name),
+            Attachment::new("data").filename(name.as_bytes()),
+            Attachment::new("data").filename(HeaderValue::from_bytes(name.as_bytes()).unwrap()),
+        ] {
+            assert_eq!(
+                attachment.into_response().headers()[CONTENT_DISPOSITION],
+                "attachment; filename=\"Bericht-M_rz.pdf\"; filename*=UTF-8''Bericht-M%C3%A4rz.pdf"
+            );
+        }
     }
 
     #[test]
