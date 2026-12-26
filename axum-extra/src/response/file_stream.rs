@@ -407,10 +407,7 @@ where
         if let Some(file_name) = self.file_name {
             resp = resp.header(
                 header::CONTENT_DISPOSITION,
-                format!(
-                    "attachment; filename=\"{}\"",
-                    super::content_disposition::EscapedQuotedString(&file_name)
-                ),
+                super::content_disposition::attachment_filename(&file_name),
             );
         }
 
@@ -852,6 +849,22 @@ mod tests {
             )));
             assert!(body.ends_with(&format!("--{boundary}--\r\n")));
         }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn filename_with_non_ascii_characters_is_encoded(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let stream = ReaderStream::new(Cursor::new(b"data".to_vec()));
+        let response = FileStream::new(stream)
+            .file_name("Bericht-März.pdf")
+            .into_response();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers().get(header::CONTENT_DISPOSITION).unwrap(),
+            "attachment; filename=\"Bericht-M_rz.pdf\"; filename*=UTF-8''Bericht-M%C3%A4rz.pdf"
+        );
         Ok(())
     }
 
