@@ -244,7 +244,10 @@ fn capture_prefix_suffix(segment: &str) -> Option<(&str, &str)> {
 
     let capture_start = find_first_not_double(b'{', segment.as_bytes())?;
 
-    let Some(capture_end) = find_first_not_double(b'}', segment.as_bytes()) else {
+    let Some(capture_end_offset) = segment.as_bytes()[capture_start + 1..]
+        .iter()
+        .position(|&byte| byte == b'}')
+    else {
         if cfg!(debug_assertions) {
             panic!(
                 "Segment `{segment}` is malformed. It seems to contain a capture start but no \
@@ -256,19 +259,7 @@ fn capture_prefix_suffix(segment: &str) -> Option<(&str, &str)> {
             return None;
         }
     };
-
-    if capture_start > capture_end {
-        if cfg!(debug_assertions) {
-            panic!(
-                "Segment `{segment}` is malformed. It seems to contain a capture start after \
-                capture end. This should have been rejected at application start, please file a \
-                bug in axum repository."
-            );
-        } else {
-            // This is very bad but let's not panic in production. This will most likely not match.
-            return None;
-        }
-    }
+    let capture_end = capture_start + 1 + capture_end_offset;
 
     // Slicing may panic but we found the indexes inside the string so this should be fine.
     Some((&segment[..capture_start], &segment[capture_end + 1..]))
