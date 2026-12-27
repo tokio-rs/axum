@@ -13,6 +13,7 @@ use axum::{
     BoxError, Router,
 };
 use futures_util::{Stream, TryStreamExt};
+use http_body_util::BodyExt;
 use std::{io, pin::pin};
 use tokio::{fs::File, io::BufWriter};
 use tokio_util::io::StreamReader;

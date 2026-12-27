@@ -5,13 +5,16 @@ pub(crate) use unknown::Unknown;
 
 use crate::{BoxError, Error};
 use bytes::Bytes;
-use futures_core::{Stream, TryStream};
-use http_body::{Body as _, Frame};
+use futures_core::TryStream;
+use http_body::Frame;
 use http_body_util::BodyExt;
 use pin_project_lite::pin_project;
 use std::pin::Pin;
 use std::task::{ready, Context, Poll};
 use sync_wrapper::SyncWrapper;
+
+#[cfg(doc)]
+use http_body::Body as _;
 
 type BoxBody = http_body_util::combinators::UnsyncBoxBody<Bytes, Error>;
 
@@ -93,16 +96,6 @@ impl Body {
             stream: SyncWrapper::new(stream),
         })
     }
-
-    /// Convert the body into a [`Stream`] of data frames.
-    ///
-    /// Non-data frames (such as trailers) will be discarded. Use [`http_body_util::BodyStream`] if
-    /// you need a [`Stream`] of all frame types.
-    ///
-    /// [`http_body_util::BodyStream`]: https://docs.rs/http-body-util/latest/http_body_util/struct.BodyStream.html
-    pub fn into_data_stream(self) -> BodyDataStream {
-        BodyDataStream { inner: self }
-    }
 }
 
 impl Default for Body {
@@ -160,55 +153,6 @@ impl http_body::Body for Body {
     }
 }
 
-/// A stream of data frames.
-///
-/// Created with [`Body::into_data_stream`].
-#[must_use]
-#[derive(Debug)]
-pub struct BodyDataStream {
-    inner: Body,
-}
-
-impl Stream for BodyDataStream {
-    type Item = Result<Bytes, Error>;
-
-    #[inline]
-    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        loop {
-            match ready!(Pin::new(&mut self.inner).poll_frame(cx)?) {
-                Some(frame) => match frame.into_data() {
-                    Ok(data) => return Poll::Ready(Some(Ok(data))),
-                    Err(_frame) => {}
-                },
-                None => return Poll::Ready(None),
-            }
-        }
-    }
-}
-
-impl http_body::Body for BodyDataStream {
-    type Data = Bytes;
-    type Error = Error;
-
-    #[inline]
-    fn poll_frame(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
-        Pin::new(&mut self.inner).poll_frame(cx)
-    }
-
-    #[inline]
-    fn is_end_stream(&self) -> bool {
-        self.inner.is_end_stream()
-    }
-
-    #[inline]
-    fn size_hint(&self) -> http_body::SizeHint {
-        self.inner.size_hint()
-    }
-}
-
 pin_project! {
     struct StreamBody<S> {
         #[pin]
@@ -240,34 +184,11 @@ where
 
 #[cfg(test)]
 mod tests {
-    use futures_core::Stream;
-
-    use crate::body::{try_downcast, Body};
+    use crate::body::try_downcast;
 
     #[test]
     fn test_try_downcast() {
         assert_eq!(try_downcast::<i32, _>(5_u32), Err(5_u32));
         assert_eq!(try_downcast::<i32, _>(5_i32), Ok(5_i32));
-    }
-
-    #[test]
-    fn data_stream_size_hints() {
-        let stream = Body::empty().into_data_stream();
-        assert_eq!(Stream::size_hint(&stream), (0, None));
-        let body_hint = http_body::Body::size_hint(&stream);
-        assert_eq!(body_hint.lower(), 0);
-        assert_eq!(body_hint.upper(), Some(0));
-
-        let stream = Body::from("hello").into_data_stream();
-        assert_eq!(Stream::size_hint(&stream), (0, None));
-        let body_hint = http_body::Body::size_hint(&stream);
-        assert_eq!(body_hint.lower(), 5);
-        assert_eq!(body_hint.upper(), Some(5));
-
-        let stream = Body::from_stream(stream).into_data_stream();
-        assert_eq!(Stream::size_hint(&stream), (0, None));
-        let body_hint = http_body::Body::size_hint(&stream);
-        assert_eq!(body_hint.lower(), 0);
-        assert_eq!(body_hint.upper(), None);
     }
 }

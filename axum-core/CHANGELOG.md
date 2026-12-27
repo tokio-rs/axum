@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **fixed:** `BodyDataStream` no longer reports invalid values in `Stream::size_hint` ([#3925])
 - **fixed:** `ForceStatusCode` now overrides the status even when response parts
   fail to convert ([#3934])
+- **breaking:** Removed `BodyDataStream` and `Body::into_data_stream`
+  in favor of `http_body_util::BodyDataStream`, which provides the same functionality
 
 [#3721]: https://github.com/tokio-rs/axum/pull/3721
 [#3742]: https://github.com/tokio-rs/axum/pull/3742
