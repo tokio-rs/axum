@@ -26,6 +26,8 @@ skip = [
     { name = "crypto-common", version = "0.2" },
     # tokio 1.53 requires tokio-macros 2.7, which uses syn 3
     { name = "syn", version = "3" },
+    # hyper-util 0.1.22 uses base64 0.23, cookie still requires 0.22
+    { name = "base64", version = "0.22" },
 ]
 skip-tree = [
     # parking_lot pulls in old versions of windows-sys

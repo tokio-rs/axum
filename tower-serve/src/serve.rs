@@ -1128,6 +1128,8 @@ mod tests {
     async fn test_hyper_header_read_timeout_is_enabled() {
         let header_read_timeout_default = 30;
         for req in [
+            "",                           // nothing sent at all
+            "P",                          // could still become HTTP/1 or HTTP/2
             "GET / HT",                   // stall during request line
             "GET / HTTP/1.0\r\nAccept: ", // stall during request headers
         ] {
