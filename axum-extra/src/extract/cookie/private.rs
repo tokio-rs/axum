@@ -5,7 +5,7 @@ use axum_core::{
 };
 use cookie::PrivateJar;
 use http::{request::Parts, HeaderMap};
-use std::{convert::Infallible, fmt, marker::PhantomData};
+use std::{collections::HashSet, convert::Infallible, fmt, marker::PhantomData};
 
 /// Extractor that grabs private cookies from the request and manages the jar.
 ///
@@ -108,6 +108,7 @@ use std::{convert::Infallible, fmt, marker::PhantomData};
 pub struct PrivateCookieJar<K = Key> {
     jar: cookie::CookieJar,
     key: Key,
+    invalid: HashSet<String>,
     // The key used to extract the key. Allows users to use multiple keys for different
     // jars. Maybe a library wants its own key.
     _marker: PhantomData<K>,
@@ -118,6 +119,7 @@ impl<K> fmt::Debug for PrivateCookieJar<K> {
         f.debug_struct("PrivateCookieJar")
             .field("jar", &self.jar)
             .field("key", &"REDACTED")
+            .field("invalid", &self.invalid)
             .finish()
     }
 }
@@ -135,11 +137,13 @@ where
         let PrivateCookieJar {
             jar,
             key,
+            invalid,
             _marker: _,
         } = PrivateCookieJar::from_headers(&parts.headers, key);
         Ok(Self {
             jar,
             key,
+            invalid,
             _marker: PhantomData,
         })
     }
@@ -156,19 +160,20 @@ impl PrivateCookieJar {
     /// [`FromRequestParts`]: axum::extract::FromRequestParts
     pub fn from_headers(headers: &HeaderMap, key: Key) -> Self {
         let mut jar = cookie::CookieJar::new();
-        let mut private_jar = jar.private_mut(&key);
+        let mut invalid = HashSet::new();
         for cookie in cookies_from_request(headers) {
-            if let Some(cookie) = private_jar.decrypt(cookie) {
+            if jar.private(&key).decrypt(cookie.clone()).is_none() {
+                invalid.insert(cookie.name().to_owned());
+            } else if jar.get(cookie.name()).is_none() {
                 // Only keep first cookie for a specific name
-                if private_jar.get(cookie.name()).is_none() {
-                    private_jar.add_original(cookie);
-                }
+                jar.add_original(cookie);
             }
         }
 
         Self {
             jar,
             key,
+            invalid,
             _marker: PhantomData,
         }
     }
@@ -183,6 +188,7 @@ impl PrivateCookieJar {
         Self {
             jar: Default::default(),
             key,
+            invalid: Default::default(),
             _marker: PhantomData,
         }
     }
@@ -223,7 +229,14 @@ impl<K> PrivateCookieJar<K> {
     /// }
     /// ```
     pub fn remove<C: Into<Cookie<'static>>>(mut self, cookie: C) -> Self {
+        let cookie = cookie.into();
+
+        if self.invalid.contains(cookie.name()) {
+            self.private_jar_mut().add_original(cookie.clone());
+        }
+
         self.private_jar_mut().remove(cookie);
+
         self
     }
 
@@ -313,7 +326,31 @@ impl<K> Clone for PrivateCookieJar<K> {
         Self {
             jar: self.jar.clone(),
             key: self.key.clone(),
+            invalid: self.invalid.clone(),
             _marker: self._marker,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_headers_keeps_the_encrypted_value() {
+        let key = Key::generate();
+        let mut sealed = cookie::CookieJar::new();
+        sealed.private_mut(&key).add(Cookie::new("key", "value"));
+        let sealed = sealed.get("key").unwrap().value().to_owned();
+
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            http::header::COOKIE,
+            format!("key={sealed}").parse().unwrap(),
+        );
+        let jar = PrivateCookieJar::<Key>::from_headers(&headers, key);
+
+        assert_eq!(jar.jar.get("key").unwrap().value(), sealed);
+        assert_eq!(jar.get("key").unwrap().value(), "value");
     }
 }
