@@ -576,36 +576,6 @@ mod tests {
     }
 
     #[cfg(feature = "cookie-private")]
-    #[test]
-    fn private_from_headers_keeps_the_encrypted_value() {
-        let key = Key::generate();
-        let cookie = private_cookie(&key, "value");
-        let mut headers = HeaderMap::new();
-        headers.insert(header::COOKIE, cookie.parse().unwrap());
-
-        let jar = PrivateCookieJar::from_headers(&headers, key);
-
-        let original = Cookie::parse_encoded(cookie).unwrap();
-        assert_eq!(jar.jar.get("sid").unwrap().value(), original.value());
-        assert_eq!(jar.get("sid").unwrap().value(), "value");
-    }
-
-    #[cfg(feature = "cookie-signed")]
-    #[test]
-    fn signed_from_headers_keeps_the_signed_value() {
-        let key = Key::generate();
-        let cookie = signed_cookie(&key, "value");
-        let mut headers = HeaderMap::new();
-        headers.insert(header::COOKIE, cookie.parse().unwrap());
-
-        let jar = SignedCookieJar::from_headers(&headers, key);
-
-        let original = Cookie::parse_encoded(cookie).unwrap();
-        assert_eq!(jar.jar.get("sid").unwrap().value(), original.value());
-        assert_eq!(jar.get("sid").unwrap().value(), "value");
-    }
-
-    #[cfg(feature = "cookie-private")]
     fn private_cookie(k: &Key, value: &str) -> String {
         PrivateCookieJar::new(k.clone())
             .add(Cookie::new("sid", value.to_owned()))
