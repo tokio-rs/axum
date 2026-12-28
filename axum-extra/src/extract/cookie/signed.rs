@@ -123,7 +123,7 @@ use std::{collections::HashSet, convert::Infallible, fmt, marker::PhantomData};
 /// ```
 #[must_use = "`SignedCookieJar` should be returned as part of a `Response`, otherwise it does nothing."]
 pub struct SignedCookieJar<K = Key> {
-    jar: cookie::CookieJar,
+    pub(super) jar: cookie::CookieJar,
     key: Key,
     invalid: HashSet<String>,
     // The key used to extract the key. Allows users to use multiple keys for different
@@ -179,7 +179,6 @@ impl SignedCookieJar {
         let mut jar = cookie::CookieJar::new();
         let mut invalid = HashSet::new();
         for cookie in cookies_from_request(headers) {
-            // keep the signed value, `SignedJar::add_original` would sign it all over again
             if jar.signed(&key).verify(cookie.clone()).is_none() {
                 invalid.insert(cookie.name().to_owned());
             } else if jar.get(cookie.name()).is_none() {
@@ -347,28 +346,5 @@ impl<K> Clone for SignedCookieJar<K> {
             invalid: self.invalid.clone(),
             _marker: self._marker,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn from_headers_keeps_the_signed_value() {
-        let key = Key::generate();
-        let mut signed = cookie::CookieJar::new();
-        signed.signed_mut(&key).add(Cookie::new("key", "value"));
-        let signed = signed.get("key").unwrap().value().to_owned();
-
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            http::header::COOKIE,
-            format!("key={signed}").parse().unwrap(),
-        );
-        let jar = SignedCookieJar::<Key>::from_headers(&headers, key);
-
-        assert_eq!(jar.jar.get("key").unwrap().value(), signed);
-        assert_eq!(jar.get("key").unwrap().value(), "value");
     }
 }

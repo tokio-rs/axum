@@ -106,7 +106,7 @@ use std::{collections::HashSet, convert::Infallible, fmt, marker::PhantomData};
 /// ```
 #[must_use = "`PrivateCookieJar` should be returned as part of a `Response`, otherwise it does nothing."]
 pub struct PrivateCookieJar<K = Key> {
-    jar: cookie::CookieJar,
+    pub(super) jar: cookie::CookieJar,
     key: Key,
     invalid: HashSet<String>,
     // The key used to extract the key. Allows users to use multiple keys for different
@@ -162,7 +162,6 @@ impl PrivateCookieJar {
         let mut jar = cookie::CookieJar::new();
         let mut invalid = HashSet::new();
         for cookie in cookies_from_request(headers) {
-            // keep the sealed value, `PrivateJar::add_original` would encrypt it all over again
             if jar.private(&key).decrypt(cookie.clone()).is_none() {
                 invalid.insert(cookie.name().to_owned());
             } else if jar.get(cookie.name()).is_none() {
@@ -330,28 +329,5 @@ impl<K> Clone for PrivateCookieJar<K> {
             invalid: self.invalid.clone(),
             _marker: self._marker,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn from_headers_keeps_the_encrypted_value() {
-        let key = Key::generate();
-        let mut sealed = cookie::CookieJar::new();
-        sealed.private_mut(&key).add(Cookie::new("key", "value"));
-        let sealed = sealed.get("key").unwrap().value().to_owned();
-
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            http::header::COOKIE,
-            format!("key={sealed}").parse().unwrap(),
-        );
-        let jar = PrivateCookieJar::<Key>::from_headers(&headers, key);
-
-        assert_eq!(jar.jar.get("key").unwrap().value(), sealed);
-        assert_eq!(jar.get("key").unwrap().value(), "value");
     }
 }
