@@ -245,6 +245,18 @@ async fn nest_cannot_contain_wildcards() {
 }
 
 #[crate::test]
+#[should_panic(expected = "Invalid route: nested routes cannot contain malformed captures")]
+async fn nest_cannot_contain_malformed_captures() {
+    _ = Router::<()>::new().nest("/a/{b", Router::new());
+}
+
+#[crate::test]
+#[should_panic(expected = "Invalid route: nested routes cannot contain malformed captures")]
+async fn nest_service_cannot_contain_malformed_captures() {
+    _ = Router::<()>::new().nest_service("/a/{b", get(|| async {}));
+}
+
+#[crate::test]
 async fn outer_middleware_still_see_whole_url() {
     #[derive(Clone)]
     struct SetUriExtension<S>(S);
