@@ -19,7 +19,9 @@ mod listener;
 #[cfg(all(feature = "tokio", any(feature = "http1", feature = "http2")))]
 mod serve;
 
-pub use self::listener::{ConnLimiter, ConnLimiterIo, Listener, ListenerExt, TapIo};
+pub use tower_serve_core::Listener;
+
+pub use self::listener::{ConnLimiter, ConnLimiterIo, ListenerExt, TapIo};
 #[cfg(all(feature = "tokio", any(feature = "http1", feature = "http2")))]
 pub use self::serve::{
     serve, ConnectionLifetimeLimits, Executor, IncomingStream, MaxConnectionAge, Serve,

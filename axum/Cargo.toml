@@ -21,6 +21,7 @@ allowed_external_types = [
     # our crates
     "axum_core::*",
     "axum_macros::*",
+    "tower_serve_core::*",
     "tower_serve::*",
     # not 1.0
     "futures_core::*",
@@ -198,14 +199,7 @@ uuid = { version = "1.0", features = ["serde", "v4"] }
 [dev-dependencies.tower]
 package = "tower"
 version = "0.5.2"
-features = [
-    "util",
-    "timeout",
-    "limit",
-    "load-shed",
-    "steer",
-    "filter",
-]
+features = ["util", "timeout", "limit", "load-shed", "steer", "filter"]
 
 [dev-dependencies.tower-http]
 version = "0.6.8"

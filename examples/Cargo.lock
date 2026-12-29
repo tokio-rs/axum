@@ -4757,7 +4757,16 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tower",
+ "tower-serve-core",
  "tower-service",
+ "tracing",
+]
+
+[[package]]
+name = "tower-serve-core"
+version = "0.1.0"
+dependencies = [
+ "tokio",
  "tracing",
 ]
 

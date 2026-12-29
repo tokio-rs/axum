@@ -17,6 +17,7 @@ all-features = true
 allowed_external_types = [
     # our crates
     "axum_core::*",
+    "tower_serve_core::*",
     # not 1.0
     "tower_service::*",
     # >=1.0
@@ -40,7 +41,7 @@ tokio = [
     "dep:tokio-util",
     "tokio/rt",
 ]
-tracing = ["dep:tracing"]
+tracing = ["dep:tracing", "tower-serve-core/tracing"]
 
 [dependencies]
 axum-core = { path = "../axum-core", version = "0.5.6", optional = true }
@@ -51,16 +52,12 @@ http-body = { version = "1.0.0", optional = true }
 hyper = { version = "1.4.0", optional = true }
 hyper-util = { version = "0.1.4", features = ["tokio", "server", "service"], optional = true }
 pin-project-lite = "0.2.7"
+tokio = { package = "tokio", version = "1.44", features = ["io-util", "time", "sync"] }
 tokio-util = { version = "0.7.5", optional = true }
 tower = { version = "0.5.2", default-features = false, features = ["util"], optional = true }
+tower-serve-core = { path = "../tower-serve-core", version = "0.1" }
 tower-service = { version = "0.3", optional = true }
 tracing = { version = "0.1", default-features = false, optional = true }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tokio = { package = "tokio", version = "1.44", features = ["io-util", "time", "net", "sync"] }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-tokio = { package = "tokio", version = "1.44", features = ["io-util", "time", "sync"] }
 
 [dev-dependencies]
 axum = { path = "../axum", features = ["__private", "http2"] }
