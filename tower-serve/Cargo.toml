@@ -18,11 +18,8 @@ allowed_external_types = [
     # our crates
     "axum_core::*",
     # not 1.0
-    "futures_core::*",
-    "futures_util::*",
     "tower_service::*",
     # >=1.0
-    "http::*",
     "http_body::*",
     "tokio::*",
 ]

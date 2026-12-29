@@ -34,7 +34,6 @@ allowed_external_types = [
     "http::*",
     "http_body::*",
     "serde_core::*",
-    "tokio::*",
 ]
 
 [features]
