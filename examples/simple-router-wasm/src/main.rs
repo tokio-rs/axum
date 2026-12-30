@@ -24,6 +24,7 @@ use axum::{
     routing::get,
     Router,
 };
+use axum_extra as _; // See Cargo.toml for details.
 use futures_executor::block_on;
 use http::Request;
 use tower_service::Service;
