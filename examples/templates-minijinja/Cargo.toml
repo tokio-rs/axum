@@ -8,3 +8,6 @@ publish = false
 axum = { path = "../../axum" }
 minijinja = "3"
 tokio = { version = "1.0", features = ["full"] }
+
+[lints]
+workspace = true

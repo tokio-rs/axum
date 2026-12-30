@@ -16,3 +16,6 @@ validator = { version = "0.21", features = ["derive"] }
 [dev-dependencies]
 http-body-util = "0.1.0"
 tower = { version = "0.5.2", features = ["util"] }
+
+[lints]
+workspace = true

@@ -14,3 +14,6 @@ tokio-openssl = "0.6"
 tower = { version = "0.5.2", features = ["make"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[lints]
+workspace = true
