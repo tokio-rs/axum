@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 # Unreleased
 
+- **fixed:** Match escaped braces when extracting unit `TypedPath` structs
+  ([#3917])
 - **fixed:** Report invalid `TypedPath` capture names without panicking ([#3918])
 - **fixed:** `#[debug_handler]` no longer treats `http::request::Parts` as an
   extractor that consumes the request body ([#3967])
@@ -20,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Option<T>` must implement `OptionalFromRequest` or
   `OptionalFromRequestParts`. ([#3623])
 
+[#3917]: https://github.com/tokio-rs/axum/pull/3917
 [#3918]: https://github.com/tokio-rs/axum/pull/3918
 [#3967]: https://github.com/tokio-rs/axum/pull/3967
 [#3261]: https://github.com/tokio-rs/axum/pull/3261
