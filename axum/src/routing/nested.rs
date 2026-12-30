@@ -187,6 +187,11 @@ where
                             method_router.call_with_state(req, ())
                         }
                         Endpoint::Route(route) => route.call_ref(req),
+                        Endpoint::BoxedHandler(handler) => handler
+                            .clone()
+                            .into_route(())
+                            .oneshot_inner_owned(req)
+                            .not_top_level(),
                     };
                 }
                 (RootNestBehavior::RootOnly, false) | (RootNestBehavior::SlashOnly, true) => {

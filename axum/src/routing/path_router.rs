@@ -125,7 +125,9 @@ where
             match route {
                 Endpoint::MethodRouter(method_router) => self.route(path, method_router)?,
                 // `route_service` would wrap this `Route` in another `Route`
-                endpoint @ Endpoint::Route(_) => self.route_endpoint(path, endpoint)?,
+                endpoint @ (Endpoint::Route(_) | Endpoint::BoxedHandler(_)) => {
+                    self.route_endpoint(path, endpoint)?
+                }
             }
         }
 
@@ -137,6 +139,7 @@ where
         path_to_nest_at: &str,
         router: Self,
         root_behavior: &RootNestBehavior<S>,
+        fallback: Option<Endpoint<S>>,
     ) -> Result<(), Cow<'static, str>> {
         /// Like [`RootNestBehavior`] but with the explicit root endpoint handled.
         enum EmptiedRootNestBehavior {
@@ -149,7 +152,7 @@ where
 
         let Self { routes, node } = router;
 
-        let root_behavior = match root_behavior {
+        let emptied_root_behavior = match root_behavior {
             RootNestBehavior::ExplicitRoot(endpoint) => {
                 self.add_nested_route(path_to_nest_at, prefix, "", endpoint.clone())?;
                 EmptiedRootNestBehavior::SlashOnly
@@ -167,7 +170,7 @@ where
                 .expect("no path for route id. This is a bug in axum. Please file an issue");
 
             if &**inner_path == "/" {
-                match &root_behavior {
+                match &emptied_root_behavior {
                     EmptiedRootNestBehavior::RootOnly => {
                         self.add_nested_route(path_to_nest_at, prefix, "", endpoint)?;
                     }
@@ -183,6 +186,18 @@ where
             }
 
             self.add_nested_route(path_to_nest_at, prefix, inner_path, endpoint)?;
+        }
+
+        if let Some(fallback) = fallback {
+            let fallback_inner_path = match root_behavior {
+                RootNestBehavior::RootOnly => Some("/"),
+                RootNestBehavior::SlashOnly => Some(""),
+                RootNestBehavior::ExplicitRoot(_) | RootNestBehavior::RootAndSlash => None,
+            };
+
+            if let Some(inner_path) = fallback_inner_path {
+                self.add_nested_route(path_to_nest_at, prefix, inner_path, fallback)?;
+            }
         }
 
         Ok(())
@@ -205,8 +220,8 @@ where
             Endpoint::MethodRouter(method_router) => {
                 self.route(&path, method_router)?;
             }
-            Endpoint::Route(route) => {
-                self.route_endpoint(&path, Endpoint::Route(route))?;
+            endpoint @ (Endpoint::Route(_) | Endpoint::BoxedHandler(_)) => {
+                self.route_endpoint(&path, endpoint)?;
             }
         }
 
@@ -306,6 +321,9 @@ where
                     Endpoint::MethodRouter(method_router.with_state(state.clone()))
                 }
                 Endpoint::Route(route) => Endpoint::Route(route),
+                Endpoint::BoxedHandler(handler) => {
+                    Endpoint::Route(handler.into_route(state.clone()))
+                }
             })
             .collect();
 
@@ -366,6 +384,11 @@ where
                         Ok(method_router.call_with_state(req, state))
                     }
                     Endpoint::Route(route) => Ok(route.call_ref(req)),
+                    Endpoint::BoxedHandler(handler) => Ok(handler
+                        .clone()
+                        .into_route(state)
+                        .oneshot_inner_owned(req)
+                        .not_top_level()),
                 }
             }
             // explicitly handle all variants in case matchit adds
