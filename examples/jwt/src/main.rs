@@ -52,7 +52,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 static KEYS: LazyLock<Keys> = LazyLock::new(|| {
     let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
-    Keys::new(secret.as_bytes())
+    Keys::new(secret.as_bytes()).expect("JWT_SECRET must be a valid key")
 });
 
 #[tokio::main]
@@ -162,11 +162,11 @@ struct Keys {
 }
 
 impl Keys {
-    fn new(secret: &[u8]) -> Self {
-        Self {
-            encoding: EncodingKey::from_secret(secret),
-            decoding: DecodingKey::from_secret(secret),
-        }
+    fn new(secret: &[u8]) -> jsonwebtoken::errors::Result<Self> {
+        Ok(Self {
+            encoding: EncodingKey::from_secret(secret)?,
+            decoding: DecodingKey::from_secret(secret)?,
+        })
     }
 }
 
