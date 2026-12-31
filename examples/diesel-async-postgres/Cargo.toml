@@ -6,9 +6,9 @@ publish = false
 
 [dependencies]
 axum = { path = "../../axum", features = ["macros"] }
-diesel = "~2.3"
-diesel-async = { version = "0.9", features = ["postgres", "bb8", "migrations"] }
-diesel_migrations = "~2.3"
+diesel = "~2.4"
+diesel-async = { version = "0.10", features = ["postgres", "bb8", "migrations"] }
+diesel_migrations = "~2.4"
 serde = { version = "1.0", features = ["derive"] }
 tokio = { version = "1.0", features = ["full"] }
 tracing = "0.1"

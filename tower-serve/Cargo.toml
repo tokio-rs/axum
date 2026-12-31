@@ -5,7 +5,6 @@ categories = ["asynchronous", "network-programming", "web-programming::http-serv
 description = "Serve axum (and other tower-based) services with hyper"
 edition = "2021"
 rust-version = { workspace = true }
-homepage = "https://github.com/tokio-rs/axum"
 keywords = ["http", "web", "server"]
 license = "MIT"
 readme = "README.md"
@@ -19,11 +18,8 @@ allowed_external_types = [
     # our crates
     "axum_core::*",
     # not 1.0
-    "futures_core::*",
-    "futures_util::*",
     "tower_service::*",
     # >=1.0
-    "http::*",
     "http_body::*",
     "tokio::*",
 ]
