@@ -460,6 +460,10 @@ fn validate_nest_path(path: &str) -> Result<&str, &'static str> {
         return Err("Invalid route: nested routes cannot contain wildcards (*)");
     }
 
+    if matchit::Router::<()>::new().insert(path, ()).is_err() {
+        return Err("Invalid route: nested routes cannot contain malformed captures");
+    }
+
     Ok(path)
 }
 
