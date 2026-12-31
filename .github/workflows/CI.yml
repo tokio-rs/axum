@@ -71,16 +71,15 @@ jobs:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: nightly-2026-03-20
+          toolchain: nightly-2026-12-24
       - name: Install cargo-check-external-types
         uses: taiki-e/cache-cargo-install-action@v3.0.9
         with:
-          tool: cargo-check-external-types@0.5.0
-      - uses: taiki-e/install-action@cargo-hack
+          tool: cargo-check-external-types@0.6.0
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo hack --no-private --exclude axum-macros check-external-types --all-features
+      - run: cargo check-external-types --all-features --skip-unsupported
 
   test-versions:
     needs: check
