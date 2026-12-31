@@ -44,8 +44,10 @@ and this project adheres to [Semantic Versioning].
 - **changed:** `PrivateCookieJar` and `SignedCookieJar` no longer re-seal
   every incoming cookie in `from_headers` ([#3974])
 - **changed:** Speed up the boundary collision check in `MultipartForm` ([#3975])
+- **fixed:** Deserialize empty query strings into `None` in `OptionalQuery` ([#3942])
 
 [#3968]: https://github.com/tokio-rs/axum/pull/3968
+[#3942]: https://github.com/tokio-rs/axum/issues/3942
 [#3916]: https://github.com/tokio-rs/axum/pull/3916
 [#3599]: https://github.com/tokio-rs/axum/pull/3599
 [#3586]: https://github.com/tokio-rs/axum/pull/3586
