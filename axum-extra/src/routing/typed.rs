@@ -85,8 +85,9 @@ use serde_core::Serialize;
 ///
 /// - A `TypedPath` implementation.
 /// - A [`FromRequest`] implementation compatible with [`RouterExt::typed_get`],
-///   [`RouterExt::typed_post`], etc. This implementation uses [`Path`] and thus your struct must
-///   also implement [`serde::Deserialize`], unless it's a unit struct.
+///   [`RouterExt::typed_post`], etc. Named structs use [`Path`]. Tuple structs use
+///   [`InnerPath`](axum::extract::InnerPath) so their fields correspond to the captures in
+///   the typed route, even when nested under another capture. Both must implement [`serde::Deserialize`].
 /// - A [`Display`] implementation that interpolates the captures. This can be used to, among other
 ///   things, create links to known paths and have them verified statically. Note that the
 ///   [`Display`] implementation for each field must return something that's compatible with its
@@ -408,6 +409,26 @@ mod tests {
         foo: &'static str,
         bar: i32,
         baz: bool,
+    }
+
+    #[tokio::test]
+    async fn nested_tuple_path_uses_only_its_own_captures() {
+        use crate::{routing::RouterExt, test_helpers::TestClient};
+        use axum::{http::StatusCode, Router};
+
+        #[derive(TypedPath, Deserialize)]
+        #[typed_path("/items/{id}")]
+        struct Item(u32);
+
+        let items = Router::new().typed_get(|Item(id): Item| async move { id.to_string() });
+        let client = TestClient::new(Router::new().nest("/teams/{team}", items));
+
+        let response = client.get("/teams/red/items/42").await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.text().await, "42");
+
+        let response = client.get("/teams/red/items/invalid").await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 
     #[test]

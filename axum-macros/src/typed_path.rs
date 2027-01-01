@@ -242,7 +242,6 @@ fn expand_unnamed_fields(
     };
 
     let rejection_assoc_type = rejection_assoc_type(rejection);
-    let map_err_rejection = map_err_rejection(rejection);
 
     let from_request_impl = quote! {
         #[automatically_derived]
@@ -256,10 +255,17 @@ fn expand_unnamed_fields(
                 parts: &mut ::axum::http::request::Parts,
                 state: &S,
             ) -> ::std::result::Result<Self, Self::Rejection> {
-                ::axum::extract::Path::from_request_parts(parts, state)
-                    .await
-                    .map(|path| path.0)
-                    #map_err_rejection
+                // Older axum releases that use this macro only have Path. An InnerPath
+                // imported in the inner scope takes precedence when it is available.
+                #[allow(unused_imports)]
+                use ::axum::extract::Path as InnerPath;
+                let path: ::std::result::Result<_, ::axum::extract::rejection::PathRejection> = {
+                    use ::axum::extract::*;
+                    <InnerPath<Self> as FromRequestParts<S>>::from_request_parts(parts, state)
+                        .await
+                        .map_err(::std::convert::Into::into)
+                };
+                ::std::result::Result::Ok(path?.0)
             }
         }
     };
