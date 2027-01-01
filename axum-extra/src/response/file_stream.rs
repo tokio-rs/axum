@@ -7,7 +7,7 @@ use bytes::Bytes;
 use futures_core::TryStream;
 use futures_util::{stream, TryStreamExt};
 use http::{header, HeaderValue, StatusCode};
-use std::{io, path::Path};
+use std::{io, path::Path, sync::Arc};
 use tokio::{
     fs::File,
     io::{AsyncReadExt, AsyncSeekExt, Take},
@@ -245,7 +245,7 @@ where
         }
 
         Ok(multipart_range_response(
-            path, ranges, total_size, chunk_size,
+            file, ranges, total_size, chunk_size,
         ))
     }
 }
@@ -281,19 +281,21 @@ async fn range_reader(
 }
 
 fn multipart_range_response(
-    path: &Path,
+    file: File,
     ranges: &[(u64, u64)],
     total_size: u64,
     chunk_size: usize,
 ) -> Response {
     let boundary = multipart_boundary(total_size, ranges.len());
     let content_type = format!("multipart/byteranges; boundary={boundary}");
+    let file = Arc::new(file);
     let parts: [Option<multipart::Part>; MAX_RANGES] = std::array::from_fn(|index| {
         let &(start, end) = ranges.get(index)?;
         let content_range = format!("bytes {start}-{end}/{total_size}");
-        let path = path.to_path_buf();
+        let file = Arc::clone(&file);
         let reader = stream::once(async move {
-            range_reader(File::open(path).await?, start, end, chunk_size).await
+            // Cloned handles share a cursor. Multipart finishes each part before the next seeks.
+            range_reader(file.try_clone().await?, start, end, chunk_size).await
         })
         .try_flatten();
 
@@ -852,6 +854,33 @@ mod tests {
             )));
             assert!(body.ends_with(&format!("--{boundary}--\r\n")));
         }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn multipart_ranges_keep_the_open_file() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("current");
+        let replacement = dir.path().join("replacement");
+        std::fs::write(&path, b"0123456789")?;
+        std::fs::write(&replacement, b"abcdefghij")?;
+
+        let response = response_from_range_header(&path, "bytes=0-1,8-9").await?;
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        let mut body = response.into_body();
+        let mut parts = String::new();
+        while !parts.contains("Content-Range: bytes 0-1/10\r\n\r\n01") {
+            let frame = body.frame().await.expect("missing first range")?;
+            parts.push_str(std::str::from_utf8(&frame.into_data().unwrap())?);
+        }
+
+        std::fs::rename(replacement, path)?;
+        parts.push_str(std::str::from_utf8(&body.collect().await?.to_bytes())?);
+        assert!(
+            parts.contains("Content-Range: bytes 8-9/10\r\n\r\n89\r\n"),
+            "{parts}"
+        );
         Ok(())
     }
 
