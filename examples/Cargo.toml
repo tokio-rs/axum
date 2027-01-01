@@ -4,9 +4,6 @@ members = ["*"]
 exclude = ["async-graphql", "target"]
 resolver = "2"
 
-[workspace.package]
-rust-version = "1.75"
-
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
