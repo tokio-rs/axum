@@ -182,12 +182,7 @@ where
                     // Continue, the `/` path will match the correct handler.
                 }
                 (RootNestBehavior::ExplicitRoot(endpoint), true) => {
-                    return match endpoint {
-                        Endpoint::MethodRouter(method_router) => {
-                            method_router.call_with_state(req, ())
-                        }
-                        Endpoint::Route(route) => route.call_ref(req),
-                    };
+                    return endpoint.call_with_state(req, ());
                 }
                 (RootNestBehavior::RootOnly, false) | (RootNestBehavior::SlashOnly, true) => {
                     return call_fallback(req);
