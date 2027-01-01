@@ -5,6 +5,7 @@ use crate::{
 };
 use axum_core::{extract::Request, response::IntoResponse};
 use bytes::Bytes;
+use futures_core::future::BoxFuture;
 use http::{
     header::{self, CONTENT_LENGTH},
     HeaderMap, HeaderValue, Method, StatusCode,
@@ -18,10 +19,7 @@ use std::{
     sync::Arc,
     task::{ready, Context, Poll},
 };
-use tower::{
-    util::{BoxCloneSyncService, MapErrLayer, Oneshot},
-    ServiceExt,
-};
+use tower::{util::MapErrLayer, ServiceExt};
 use tower_layer::Layer;
 use tower_service::Service;
 
@@ -29,7 +27,23 @@ use tower_service::Service;
 ///
 /// You normally shouldn't need to care about this type. It's used in
 /// [`Router::layer`](super::Router::layer).
-pub struct Route<E = Infallible>(Arc<BoxCloneSyncService<Request, Response, E>>);
+pub struct Route<E = Infallible>(Arc<dyn ErasedService<E>>);
+
+// Called through `&self`, so a request doesn't need a boxed clone of the service on top of the
+// boxed future.
+trait ErasedService<E>: Send + Sync {
+    fn oneshot(&self, req: Request) -> BoxFuture<'static, Result<Response, E>>;
+}
+
+impl<T, E> ErasedService<E> for T
+where
+    T: Service<Request, Response = Response, Error = E> + Clone + Send + Sync + 'static,
+    T::Future: Send + 'static,
+{
+    fn oneshot(&self, req: Request) -> BoxFuture<'static, Result<Response, E>> {
+        Box::pin(self.clone().oneshot(req))
+    }
+}
 
 impl<E> Route<E> {
     pub(crate) fn new<T>(svc: T) -> Self
@@ -38,9 +52,7 @@ impl<E> Route<E> {
         T::Response: IntoResponse + 'static,
         T::Future: Send + 'static,
     {
-        Self(Arc::new(BoxCloneSyncService::new(MapIntoResponse::new(
-            svc,
-        ))))
+        Self(Arc::new(MapIntoResponse::new(svc)))
     }
 
     /// Variant of [`Route::call`] that doesn't need `&mut self`.
@@ -54,15 +66,7 @@ impl<E> Route<E> {
 
     pub(crate) fn oneshot_inner(&self, req: Request) -> RouteFuture<E> {
         let method = req.method().clone();
-        RouteFuture::new(method, BoxCloneSyncService::clone(&self.0).oneshot(req))
-    }
-
-    /// Variant of [`Route::oneshot_inner`] that takes ownership of the route. The service is only
-    /// cloned if the route is shared.
-    pub(crate) fn oneshot_inner_owned(self, req: Request) -> RouteFuture<E> {
-        let method = req.method().clone();
-        let svc = Arc::try_unwrap(self.0).unwrap_or_else(|svc| BoxCloneSyncService::clone(&svc));
-        RouteFuture::new(method, svc.oneshot(req))
+        RouteFuture::new(method, self.0.oneshot(req))
     }
 
     pub(crate) fn layer<L, NewError>(self, layer: L) -> Route<NewError>
@@ -116,8 +120,7 @@ where
 pin_project! {
     /// Response future for [`Route`].
     pub struct RouteFuture<E> {
-        #[pin]
-        inner: Oneshot<BoxCloneSyncService<Request, Response, E>, Request>,
+        inner: BoxFuture<'static, Result<Response, E>>,
         method: Method,
         allow_header: Option<Bytes>,
         top_level: bool,
@@ -125,10 +128,7 @@ pin_project! {
 }
 
 impl<E> RouteFuture<E> {
-    fn new(
-        method: Method,
-        inner: Oneshot<BoxCloneSyncService<Request, Response, E>, Request>,
-    ) -> Self {
+    fn new(method: Method, inner: BoxFuture<'static, Result<Response, E>>) -> Self {
         Self {
             inner,
             method,
@@ -154,7 +154,7 @@ impl<E> Future for RouteFuture<E> {
     #[inline]
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.project();
-        let mut res = ready!(this.inner.poll(cx))?;
+        let mut res = ready!(this.inner.as_mut().poll(cx))?;
 
         if *this.method == Method::CONNECT && res.status().is_success() {
             // From https://httpwg.org/specs/rfc9110.html#CONNECT:

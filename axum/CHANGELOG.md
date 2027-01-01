@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   route of a router mounted with `nest_service` ([#3979])
 - **fixed:** `Router::nest` and `Router::nest_service` now correctly strip
   prefixes containing escaped braces ([#3926])
+- **changed:** Calling a route no longer boxes a clone of its service, which saves an
+  allocation per `Router::layer` on every request ([#4033])
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
@@ -89,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3915]: https://github.com/tokio-rs/axum/pull/3915
 [#3979]: https://github.com/tokio-rs/axum/pull/3979
 [#3926]: https://github.com/tokio-rs/axum/pull/3926
+[#4033]: https://github.com/tokio-rs/axum/pull/4033
 
 # 0.8.9
 

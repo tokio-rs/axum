@@ -1212,7 +1212,7 @@ where
                         }
                         MethodEndpoint::BoxedHandler(handler) => {
                             let route = handler.clone().into_route(state);
-                            return route.oneshot_inner_owned($req);
+                            return route.oneshot_inner($req);
                         }
                     }
                 }
