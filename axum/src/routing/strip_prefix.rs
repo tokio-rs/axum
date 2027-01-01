@@ -49,7 +49,7 @@ where
                     let mut parts = req.uri().clone().into_parts();
                     match query {
                         Some(query) => {
-                            parts.path_and_query = Some(format!("?{query}").parse().unwrap());
+                            parts.path_and_query = Some(format!("/?{query}").parse().unwrap());
                         }
                         None => parts.path_and_query = Some(PathAndQuery::from_static("/")),
                     }
