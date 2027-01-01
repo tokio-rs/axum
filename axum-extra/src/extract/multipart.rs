@@ -15,6 +15,7 @@ use http::{
     header::{HeaderMap, CONTENT_TYPE},
     Request, StatusCode,
 };
+use http_body_util::BodyExt;
 use std::{
     error::Error,
     fmt,

@@ -9,6 +9,7 @@ use axum_core::{
 use bytes::Bytes;
 use futures_core::{stream::BoxStream, Stream, TryStream};
 use futures_util::stream::TryStreamExt;
+use http_body_util::BodyExt;
 use pin_project_lite::pin_project;
 use serde_core::{de::DeserializeOwned, Serialize};
 use std::{

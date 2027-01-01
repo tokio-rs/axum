@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   route of a router mounted with `nest_service` ([#3979])
 - **fixed:** `Router::nest` and `Router::nest_service` now correctly strip
   prefixes containing escaped braces ([#3926])
+- **breaking:** Removed `BodyDataStream` and `Body::into_data_stream`
+  in favor of `http_body_util::BodyDataStream`, which provides the same functionality
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
