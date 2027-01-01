@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   route of a router mounted with `nest_service` ([#3979])
 - **fixed:** `Router::nest` and `Router::nest_service` now correctly strip
   prefixes containing escaped braces ([#3926])
+- **breaking:** `Handler::layer` applies the layer once instead of for every request, so
+  middleware that keeps state in its service, like `ConcurrencyLimitLayer`, works on a
+  handler. The layered service has to be `Sync` ([#4032])
 
 [#3984]: https://github.com/tokio-rs/axum/pull/3984
 [#3158]: https://github.com/tokio-rs/axum/pull/3158
@@ -89,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#3915]: https://github.com/tokio-rs/axum/pull/3915
 [#3979]: https://github.com/tokio-rs/axum/pull/3979
 [#3926]: https://github.com/tokio-rs/axum/pull/3926
+[#4032]: https://github.com/tokio-rs/axum/pull/4032
 
 # 0.8.9
 
