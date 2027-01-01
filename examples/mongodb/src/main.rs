@@ -23,7 +23,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 async fn main() {
     // connecting to mongodb
     let db_connection_str = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "mongodb://admin:password@127.0.0.1:27017/?authSource=admin".to_string()
+        "mongodb://admin:password@127.0.0.1:27017/?authSource=admin".to_owned()
     });
     let client = Client::with_uri_str(db_connection_str).await.unwrap();
 

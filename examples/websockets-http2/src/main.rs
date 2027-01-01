@@ -83,12 +83,9 @@ async fn ws_handler(
                     }
                 }
                 // Tokio guarantees that `broadcast::Receiver::recv` is cancel-safe.
-                res = receiver.recv() => {
-                    match res {
-                        Ok(msg) => if let Err(e) = ws.send(ws::Message::Text(msg.into())).await {
-                            tracing::debug!("client disconnected abruptly: {e}");
-                        }
-                        Err(_) => continue,
+                Ok(msg) = receiver.recv() => {
+                    if let Err(e) = ws.send(ws::Message::Text(msg.into())).await {
+                        tracing::debug!("client disconnected abruptly: {e}");
                     }
                 }
             }

@@ -9,15 +9,15 @@ unsafe_code = "forbid"
 
 rust_2018_idioms = { level = "warn", priority = -1 }
 missing_debug_implementations = "warn"
-missing_docs = "warn"
-unreachable_pub = "warn"
+missing_docs = "allow"
+unreachable_pub = "allow"
 
 [workspace.lints.clippy]
 type_complexity = "allow"
 
 await_holding_lock = "warn"
-dbg_macro = "warn"
-empty_enum = "warn"
+dbg_macro = "allow"
+empty_enums = "warn"
 enum_glob_use = "warn"
 exit = "warn"
 filter_map_next = "warn"

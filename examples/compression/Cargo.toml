@@ -19,3 +19,6 @@ brotli = "8"
 flate2 = "1"
 http = "1"
 zstd = "0.14"
+
+[lints]
+workspace = true

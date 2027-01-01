@@ -83,7 +83,7 @@ fn setup_metrics_recorder() -> PrometheusHandle {
 
     let recorder_handle = PrometheusBuilder::new()
         .set_buckets_for_metric(
-            Matcher::Full("http_requests_duration_seconds".to_string()),
+            Matcher::Full("http_requests_duration_seconds".to_owned()),
             EXPONENTIAL_SECONDS,
         )
         .unwrap()

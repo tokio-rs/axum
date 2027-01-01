@@ -14,3 +14,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 [dev-dependencies]
 http-body-util = "0.1.0"
 tower = { version = "0.5.2", features = ["util"] }
+
+[lints]
+workspace = true

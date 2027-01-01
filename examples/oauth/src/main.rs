@@ -109,14 +109,14 @@ fn oauth_client() -> Result<BasicClient, AppError> {
     let client_id = env::var("CLIENT_ID").context("Missing CLIENT_ID!")?;
     let client_secret = env::var("CLIENT_SECRET").context("Missing CLIENT_SECRET!")?;
     let redirect_url = env::var("REDIRECT_URL")
-        .unwrap_or_else(|_| "http://127.0.0.1:3000/auth/authorized".to_string());
+        .unwrap_or_else(|_| "http://127.0.0.1:3000/auth/authorized".to_owned());
 
     let auth_url = env::var("AUTH_URL").unwrap_or_else(|_| {
-        "https://discord.com/api/oauth2/authorize?response_type=code".to_string()
+        "https://discord.com/api/oauth2/authorize?response_type=code".to_owned()
     });
 
-    let token_url = env::var("TOKEN_URL")
-        .unwrap_or_else(|_| "https://discord.com/api/oauth2/token".to_string());
+    let token_url =
+        env::var("TOKEN_URL").unwrap_or_else(|_| "https://discord.com/api/oauth2/token".to_owned());
 
     Ok(oauth2::basic::BasicClient::new(ClientId::new(client_id))
         .set_client_secret(ClientSecret::new(client_secret))
@@ -146,7 +146,7 @@ async fn index(user: Option<User>) -> impl IntoResponse {
             "Hey {}! You're logged in!\nYou may now access `/protected`.\nLog out with `/logout`.",
             u.username
         ),
-        None => "You're not logged in.\nVisit `/auth/discord` to do so.".to_string(),
+        None => "You're not logged in.\nVisit `/auth/discord` to do so.".to_owned(),
     }
 }
 
@@ -156,7 +156,7 @@ async fn discord_auth(
 ) -> Result<impl IntoResponse, AppError> {
     let (auth_url, csrf_token) = client
         .authorize_url(CsrfToken::new_random)
-        .add_scope(Scope::new("identify".to_string()))
+        .add_scope(Scope::new("identify".to_owned()))
         .url();
 
     // Create session to store csrf_token
@@ -197,7 +197,7 @@ async fn logout(
         .context("unexpected error getting cookie name")?;
 
     let session = match store
-        .load_session(cookie.to_string())
+        .load_session(cookie.to_owned())
         .await
         .context("failed to load session")?
     {
@@ -230,7 +230,7 @@ async fn csrf_token_validation_workflow(
     let cookie = cookies
         .get(COOKIE_NAME)
         .context("unexpected error getting cookie name")?
-        .to_string();
+        .to_owned();
 
     // Load the session
     let session = match store
@@ -349,7 +349,7 @@ where
         let session_cookie = cookies.get(COOKIE_NAME).ok_or(AuthRedirect)?;
 
         let session = store
-            .load_session(session_cookie.to_string())
+            .load_session(session_cookie.to_owned())
             .await
             .unwrap()
             .ok_or(AuthRedirect)?;
