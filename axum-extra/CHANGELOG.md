@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning].
 
 # Unreleased
 
+- **fixed:** `FileStream::into_range_response` and `FileStream::try_range_response`
+  now send the `Content-Disposition` file name, like the full-file response ([#4001])
 - **fixed:** Invalid cookies can be unset ([#4051])
 - **changed:** In the presence of several cookies with the same name, pick the most specific one ([#4045])
 - **fixed:** `Multipart` now returns `413 Payload Too Large` when the request body has
@@ -55,6 +57,7 @@ and this project adheres to [Semantic Versioning].
 [#3974]: https://github.com/tokio-rs/axum/pull/3974
 [#3975]: https://github.com/tokio-rs/axum/pull/3975
 [#3978]: https://github.com/tokio-rs/axum/pull/3978
+[#4001]: https://github.com/tokio-rs/axum/pull/4001
 [#3991]: https://github.com/tokio-rs/axum/pull/3991
 [#4023]: https://github.com/tokio-rs/axum/pull/4023
 [#4045]: https://github.com/tokio-rs/axum/pull/4045
