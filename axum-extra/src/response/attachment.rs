@@ -1,4 +1,4 @@
-use super::content_disposition::EscapedQuotedString;
+use super::content_disposition::attachment_with_filename;
 use axum_core::response::IntoResponse;
 use http::{header, HeaderMap, HeaderValue};
 use tracing::error;
@@ -55,8 +55,17 @@ impl<T: IntoResponse> Attachment<T> {
     /// Sets the filename of the [`Attachment`].
     ///
     /// This updates the `Content-Disposition` header to add a filename.
-    pub fn filename<H: TryInto<HeaderValue>>(mut self, value: H) -> Self {
-        self.filename = match value.try_into() {
+    ///
+    /// Non-ASCII filenames use a UTF-8 encoded `filename*` parameter, with an ASCII
+    /// `filename` fallback for clients that do not support it. In the fallback,
+    /// each non-ASCII character is replaced with `_`. Percent signs are preserved.
+    /// ASCII filenames use only the `filename` parameter.
+    ///
+    /// The filename must be valid UTF-8 and must not contain control characters other
+    /// than tab. Otherwise, no filename is sent.
+    pub fn filename(mut self, value: impl AsRef<[u8]>) -> Self {
+        // String conversions to `HeaderValue` reject non-ASCII characters since http 1.6
+        self.filename = match HeaderValue::from_bytes(value.as_ref()) {
             Ok(filename) if std::str::from_utf8(filename.as_bytes()).is_ok() => Some(filename),
             _ => {
                 error!("Attachment filename contains invalid characters");
@@ -91,11 +100,8 @@ where
         let content_disposition = if let Some(filename) = self.filename {
             let filename_str = std::str::from_utf8(filename.as_bytes())
                 .expect("filename was checked to be valid UTF-8");
-            let value = format!(
-                "attachment; filename=\"{}\"",
-                EscapedQuotedString(filename_str)
-            );
-            HeaderValue::try_from(value).expect("This was a HeaderValue so this can not fail")
+            HeaderValue::try_from(attachment_with_filename(filename_str))
+                .expect("filename was checked to be a valid header value")
         } else {
             HeaderValue::from_static("attachment")
         };
@@ -136,8 +142,25 @@ mod tests {
         let value = attachment.headers().get(CONTENT_DISPOSITION).unwrap();
         assert_eq!(
             std::str::from_utf8(value.as_bytes()).unwrap(),
-            "attachment; filename=\"Bericht-März.pdf\""
+            "attachment; filename=\"Bericht-M_rz.pdf\"; filename*=UTF-8''Bericht-M%C3%A4rz.pdf"
         );
+    }
+
+    #[test]
+    fn attachment_accepts_strings_bytes_and_header_values() {
+        let name = "Bericht-März.pdf";
+        let owned_name = String::from(name);
+        for attachment in [
+            Attachment::new("data").filename(name),
+            Attachment::new("data").filename(owned_name),
+            Attachment::new("data").filename(name.as_bytes()),
+            Attachment::new("data").filename(HeaderValue::from_bytes(name.as_bytes()).unwrap()),
+        ] {
+            assert_eq!(
+                attachment.into_response().headers()[CONTENT_DISPOSITION],
+                "attachment; filename=\"Bericht-M_rz.pdf\"; filename*=UTF-8''Bericht-M%C3%A4rz.pdf"
+            );
+        }
     }
 
     #[test]
@@ -146,6 +169,99 @@ mod tests {
         let attachment = Attachment::new("data").filename(filename).into_response();
         let value = attachment.headers().get(CONTENT_DISPOSITION).unwrap();
         assert_eq!(value, "attachment");
+    }
+
+    #[test]
+    fn attachment_with_extended_filename() {
+        for (filename, expected) in [
+            (
+                "résumé 100%.txt",
+                "attachment; filename=\"r_sum_ 100%.txt\"; filename*=UTF-8''r%C3%A9sum%C3%A9%20100%25.txt",
+            ),
+            (
+                "🦀.txt",
+                "attachment; filename=\"_.txt\"; filename*=UTF-8''%F0%9F%A6%80.txt",
+            ),
+            (
+                "éAZaz09!#$&+-.^_`|~.txt",
+                "attachment; filename=\"_AZaz09!#$&+-.^_`|~.txt\"; filename*=UTF-8''%C3%A9AZaz09!#$&+-.^_`|~.txt",
+            ),
+            (
+                "é \"\\%*';/?:@=[]{}()<>,.txt",
+                concat!(
+                    "attachment; filename=\"_ \\\"\\\\%*';/?:@=[]{}()<>,.txt\"; ",
+                    "filename*=UTF-8''%C3%A9%20%22%5C%25%2A%27%3B%2F%3F%3A%40%3D%5B%5D%7B%7D%28%29%3C%3E%2C.txt",
+                ),
+            ),
+            (
+                "é\t.txt",
+                "attachment; filename=\"_\t.txt\"; filename*=UTF-8''%C3%A9%09.txt",
+            ),
+        ] {
+            let response = Attachment::new("data").filename(filename).into_response();
+            assert_eq!(response.headers()[CONTENT_DISPOSITION], expected, "{filename:?}");
+        }
+    }
+
+    #[test]
+    fn attachment_with_ascii_filename_preserves_spaces_and_percent() {
+        let response = Attachment::new("data")
+            .filename("report 100%20.txt")
+            .into_response();
+        assert_eq!(
+            response.headers()[CONTENT_DISPOSITION],
+            "attachment; filename=\"report 100%20.txt\""
+        );
+    }
+
+    #[test]
+    fn attachment_preserves_percent_signs_with_and_without_unicode() {
+        for (filename, expected) in [
+            ("resume 100%.pdf", "attachment; filename=\"resume 100%.pdf\""),
+            (
+                "résumé 100%.pdf",
+                "attachment; filename=\"r_sum_ 100%.pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9%20100%25.pdf",
+            ),
+            (
+                "resume 100%20.pdf",
+                "attachment; filename=\"resume 100%20.pdf\"",
+            ),
+            (
+                "résumé 100%20.pdf",
+                "attachment; filename=\"r_sum_ 100%20.pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9%20100%2520.pdf",
+            ),
+        ] {
+            let response = Attachment::new("data").filename(filename).into_response();
+            assert_eq!(response.headers()[CONTENT_DISPOSITION], expected, "{filename:?}");
+        }
+    }
+
+    #[test]
+    fn attachment_with_invalid_filename() {
+        for filename in [
+            "é\r\nx-injected: yes",
+            "é\n.txt",
+            "é\0.txt",
+            "é\x1f.txt",
+            "é\x7f.txt",
+        ] {
+            let response = Attachment::new("data").filename(filename).into_response();
+            assert_eq!(response.headers()[CONTENT_DISPOSITION], "attachment");
+        }
+    }
+
+    #[test]
+    fn attachment_extended_filename_escapes_parameter_injection() {
+        let response = Attachment::new("data")
+            .filename("é\"; filename*=UTF-8''pwned.txt; x=\"")
+            .into_response();
+        assert_eq!(
+            response.headers()[CONTENT_DISPOSITION],
+            concat!(
+                "attachment; filename=\"_\\\"; filename*=UTF-8''pwned.txt; x=\\\"\"; ",
+                "filename*=UTF-8''%C3%A9%22%3B%20filename%2A%3DUTF-8%27%27pwned.txt%3B%20x%3D%22",
+            )
+        );
     }
 
     #[test]

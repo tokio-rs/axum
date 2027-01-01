@@ -1,4 +1,22 @@
+#[cfg(feature = "attachment")]
+use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use std::fmt::{self, Write};
+
+// Encode everything except RFC 8187's attr-char characters.
+#[cfg(feature = "attachment")]
+const FILENAME_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'!')
+    .remove(b'#')
+    .remove(b'$')
+    .remove(b'&')
+    .remove(b'+')
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'^')
+    .remove(b'_')
+    .remove(b'`')
+    .remove(b'|')
+    .remove(b'~');
 
 /// A wrapper type that escapes backslashes and double quotes when formatted,
 /// for safe inclusion in Content-Disposition header quoted-strings.
@@ -17,6 +35,30 @@ impl fmt::Display for EscapedQuotedString<'_> {
         }
         Ok(())
     }
+}
+
+/// Formats an `attachment` Content-Disposition value with the given filename.
+///
+/// Non-ASCII filenames get an ASCII `filename` fallback, with each non-ASCII character
+/// replaced by `_`, and a UTF-8 encoded `filename*` parameter.
+///
+/// Control characters in the ASCII `filename` are not escaped, so callers must handle
+/// values that are not valid in a header.
+#[cfg(feature = "attachment")]
+pub(crate) fn attachment_with_filename(filename: &str) -> String {
+    if filename.is_ascii() {
+        return format!("attachment; filename=\"{}\"", EscapedQuotedString(filename));
+    }
+
+    let fallback: String = filename
+        .chars()
+        .map(|c| if c.is_ascii() { c } else { '_' })
+        .collect();
+    format!(
+        "attachment; filename=\"{}\"; filename*=UTF-8''{}",
+        EscapedQuotedString(&fallback),
+        utf8_percent_encode(filename, FILENAME_ENCODE_SET)
+    )
 }
 
 #[cfg(any(feature = "multipart", test))]
