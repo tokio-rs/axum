@@ -336,6 +336,80 @@ mod tests {
         assert_eq!(first_request_on_new_connection, per_request);
     }
 
+    // Regression test for https://github.com/tokio-rs/axum/issues/2634:
+    // a layer applied with `route_layer` is instantiated once per route/method
+    // handler and shared across connections, rather than recreated per connection.
+    #[crate::test]
+    async fn route_layer_shared_across_connections_per_handler() {
+        use http::{HeaderValue, Method};
+        use std::{
+            convert::Infallible,
+            sync::{
+                atomic::{AtomicUsize, Ordering},
+                Arc,
+            },
+        };
+        use tower::{layer::layer_fn, service_fn, ServiceExt};
+
+        use crate::routing::Route;
+
+        let next_id = Arc::new(AtomicUsize::new(0));
+        let app = Router::new()
+            .route("/a", get(|| async {}).post(|| async {}))
+            .route("/b", get(|| async {}))
+            .route_layer(layer_fn(move |inner: Route| {
+                let id = next_id.fetch_add(1, Ordering::SeqCst);
+                service_fn(move |req| {
+                    let fut = inner.clone().oneshot(req);
+                    async move {
+                        let mut res = fut.await?;
+                        res.headers_mut()
+                            .insert("x-layer-id", HeaderValue::from(id));
+                        Ok::<_, Infallible>(res)
+                    }
+                })
+            }));
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(serve(listener, app).into_future());
+
+        async fn layer_id_on_new_conn(addr: SocketAddr, method: Method, uri: &str) -> HeaderValue {
+            let stream = TcpStream::connect(addr).await.unwrap();
+            let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
+                .await
+                .unwrap();
+            tokio::spawn(conn);
+
+            let request = Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            let response = sender.send_request(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            response.headers()["x-layer-id"].clone()
+        }
+
+        // Same route + method reuses the same layer instance across connections.
+        let get_a_1 = layer_id_on_new_conn(addr, Method::GET, "/a").await;
+        let get_a_2 = layer_id_on_new_conn(addr, Method::GET, "/a").await;
+        assert_eq!(get_a_1, get_a_2);
+
+        let post_a_1 = layer_id_on_new_conn(addr, Method::POST, "/a").await;
+        let post_a_2 = layer_id_on_new_conn(addr, Method::POST, "/a").await;
+        assert_eq!(post_a_1, post_a_2);
+
+        let get_b_1 = layer_id_on_new_conn(addr, Method::GET, "/b").await;
+        let get_b_2 = layer_id_on_new_conn(addr, Method::GET, "/b").await;
+        assert_eq!(get_b_1, get_b_2);
+
+        // Different methods and routes each get their own layer instance.
+        assert_ne!(get_a_1, post_a_1);
+        assert_ne!(get_a_1, get_b_1);
+        assert_ne!(post_a_1, get_b_1);
+    }
+
     #[crate::test]
     async fn serving_with_connect_info_over_tcp() {
         use crate::extract::ConnectInfo;
