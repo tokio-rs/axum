@@ -25,9 +25,8 @@ use hyper_util::{server::conn::auto::Builder, service::TowerToHyperService};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt as _;
+use tower_serve_core::Listener;
 use tower_service::Service;
-
-use crate::listener::Listener;
 
 /// Serve the service with the supplied listener.
 ///

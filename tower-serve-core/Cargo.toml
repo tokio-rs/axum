@@ -1,0 +1,35 @@
+[package]
+name = "tower-serve-core"
+version = "0.1.0"
+categories = ["asynchronous", "network-programming", "web-programming::http-server"]
+description = "Core traits and types for tower-serve"
+edition = "2021"
+rust-version = { workspace = true }
+keywords = ["http", "web", "server"]
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/tokio-rs/axum"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[package.metadata.cargo_check_external_types]
+allowed_external_types = ["tokio::io::async_read::AsyncRead", "tokio::io::async_write::AsyncWrite"]
+
+[features]
+tracing = ["dep:tracing"]
+
+[dependencies]
+tracing = { version = "0.1", default-features = false, optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { package = "tokio", version = "1.44", features = ["net", "time"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio = { package = "tokio", version = "1.44", features = ["time"] }
+
+[dev-dependencies]
+tokio = { package = "tokio", version = "1.44", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

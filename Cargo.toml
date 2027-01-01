@@ -1,5 +1,5 @@
 [workspace]
-members = ["axum", "axum-*", "tower-serve"]
+members = ["axum", "axum-*", "tower-serve", "tower-serve-core"]
 resolver = "2"
 
 [workspace.package]
