@@ -407,10 +407,7 @@ where
         if let Some(file_name) = self.file_name {
             resp = resp.header(
                 header::CONTENT_DISPOSITION,
-                format!(
-                    "attachment; filename=\"{}\"",
-                    super::content_disposition::EscapedQuotedString(&file_name)
-                ),
+                super::content_disposition::attachment_filename(&file_name),
             );
         }
 
@@ -853,6 +850,19 @@ mod tests {
             assert!(body.ends_with(&format!("--{boundary}--\r\n")));
         }
         Ok(())
+    }
+
+    #[test]
+    fn response_with_non_ascii_filename() {
+        let response = FileStream::new(stream::empty::<Result<Bytes, io::Error>>())
+            .file_name("Prüfung.mp4")
+            .into_response();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_DISPOSITION],
+            "attachment; filename=\"Pr_fung.mp4\"; filename*=UTF-8''Pr%C3%BCfung.mp4"
+        );
     }
 
     #[tokio::test]
